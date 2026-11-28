@@ -131,7 +131,7 @@ export function createFileVerifyRepo(): VerifyRepo {
         db.leads.push({ id: leadId, siblingOf: primary?.id ?? null, phone: s.guardianPhone, contactName: s.guardianName, studentName: s.fullName, studentClass: null, program: s.program, firstSource: 'office_import', lastSource: 'office_import', stage: 'college_id', status: 'admitted', consentAt: now, createdAt: now, updatedAt: now } as FileLead);
         const id = randomUUID();
         db.students.push({ id, leadId, fullName: s.fullName, dob: s.dob, gender: s.gender, program: s.program, stay: s.stay, guardianName: s.guardianName, guardianPhone: s.guardianPhone, loginPhone: null, collegeId: cid, createdBy: actorId, createdAt: now } as (typeof db.students)[number]);
-        db.guardians.push({ studentId: id, phone: s.guardianPhone, name: s.guardianName, relation: (s.relation ?? 'parent') as never, addedBy: actorId, addedAt: now });
+        db.guardians.push({ studentId: id, phone: s.guardianPhone, name: s.guardianName, relation: (s.relation ?? 'guardian') as never, addedBy: actorId, addedAt: now });
         pushAudit(db, leadId, { actorId, action: 'admitted', field: 'college_id', oldValue: null, newValue: cid, reason: 'office add / import' });
         return id;
       }),

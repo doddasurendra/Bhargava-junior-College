@@ -105,6 +105,9 @@ export async function mergeSignup(u: Staff, pendingId: string, studentId: string
 
 export interface NewStudentInput { fullName: string; collegeId: string; dob: string; gender: string; program: string; stay: string; guardianName: string; guardianPhone: string; relation?: string }
 
+/** student_guardians.relation allows father · mother · guardian · other. */
+const relationOf = (r?: string) => { const v = (r ?? '').trim().toLowerCase(); return v === 'father' || v === 'mother' || v === 'other' ? v : 'guardian'; };
+
 export function validateNewStudent(i: Record<string, string | undefined>): NewStudentInput {
   const collegeId = normCollegeId(i.collegeId ?? '');
   const dob = normDob(i.dob ?? '');
@@ -118,7 +121,7 @@ export function validateNewStudent(i: Record<string, string | undefined>): NewSt
   if (!['day', 'hostel'].includes(i.stay ?? '')) throw new StudentAccountError('Choose day scholar or hostel.');
   if ((i.guardianName ?? '').trim().length < 2) throw new StudentAccountError('Enter the parent / guardian name.');
   if (!/^[6-9]\d{9}$/.test(phoneDigits)) throw new StudentAccountError('Enter the parent’s 10-digit mobile number.');
-  return { fullName, collegeId, dob, gender: i.gender!, program: i.program!, stay: i.stay!, guardianName: i.guardianName!.trim(), guardianPhone: `+91${phoneDigits}`, relation: i.relation?.trim() || 'parent' };
+  return { fullName, collegeId, dob, gender: i.gender!, program: i.program!, stay: i.stay!, guardianName: i.guardianName!.trim(), guardianPhone: `+91${phoneDigits}`, relation: relationOf(i.relation) };
 }
 
 /** Add Student (form or import row) — then link any pending sign-up that matches it exactly. */
