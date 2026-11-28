@@ -8,10 +8,11 @@ import { Field, ObForm } from '@/components/openbook/client';
 import { requireStaff } from '@/lib/crm/auth';
 import { batchPerformance, monitoring } from '@/lib/openbook/analytics';
 import { listThreads, moderationQueue, thread } from '@/lib/openbook/community';
-import { canManage, canTeach, settings } from '@/lib/openbook/core';
+import { canManage, canTeach, settings, webSearchUsage } from '@/lib/openbook/core';
 import { pendingDecks } from '@/lib/openbook/flashcards';
 import { getBook, listBooks } from '@/lib/openbook/library';
 import { aiConfigured } from '@/lib/openbook/llm';
+import { googleSearchConfigured } from '@/lib/ai/googleSearch';
 import { listPapers, paperQuestions } from '@/lib/openbook/papers';
 import { pathOf } from '@/lib/openbook/path';
 import { pendingBank } from '@/lib/openbook/questions';
@@ -287,11 +288,13 @@ export default async function OpenBookAdmin({ searchParams }: { searchParams: { 
 
   async function Settings({ manager }: { manager: boolean }) {
     const st = await settings();
+    const webUse = await webSearchUsage();
     return (
       <>
         <Panel title="Status">
           <ul className="space-y-1 text-sm">
-            <li>AI (question generation, explanations, OCR, assistant, tutor): <b>{aiConfigured() ? 'configured' : 'NOT configured: add ANTHROPIC_API_KEY in Vercel'}</b></li>
+            <li>AI (question generation, explanations, OCR, assistant, tutor): <b>{aiConfigured() ? 'configured' : 'NOT configured: add OPENROUTER_API_KEY or ANTHROPIC_API_KEY in Vercel'}</b></li>
+            <li>Google Search for the student assistant (Gemini grounding): <b>{googleSearchConfigured() ? (st.webSearchEnabled ? 'on' : 'off (switched off below)') : 'not configured: add GOOGLE_AI_STUDIO_API_KEY'}</b> · usage: {webUse.today} today · {webUse.month} this month by {webUse.students} student(s) (Google: 5,000 free searches a month, then billed per search)</li>
             <li>Semantic duplicate check (pgvector embeddings): <b>{vectorsConfigured() ? 'configured' : 'not configured: add VOYAGE_API_KEY to enable; lexical + fingerprint checks run meanwhile'}</b></li>
             <li>Google Books: <b>{process.env.GOOGLE_BOOKS_API_KEY ? 'API key set' : 'public API without a key (lower rate limit); add GOOGLE_BOOKS_API_KEY for production volume'}</b></li>
             <li>Voice: <b>{process.env.AZURE_SPEECH_KEY ? 'Azure neural voices' : 'browser speech (add AZURE_SPEECH_KEY + AZURE_SPEECH_REGION for neural Telugu/Hindi voices)'}</b></li>
@@ -301,6 +304,15 @@ export default async function OpenBookAdmin({ searchParams }: { searchParams: { 
           <QuickForm action={A.settingsAction} submit="Save settings" reset={false} fields={[{ name: 'model', label: 'Claude model', type: 'text', defaultValue: st.model }, { name: 'dailyQuestions', label: 'Questions per student per day', type: 'number', defaultValue: String(st.dailyQuestions), min: 0, max: 1000 }, { name: 'dailyAiCalls', label: 'Other AI requests per student per day', type: 'number', defaultValue: String(st.dailyAiCalls), min: 0, max: 2000 }, { name: 'dailyVoiceTurns', label: 'Voice tutor turns per student per day', type: 'number', defaultValue: String(st.dailyVoiceTurns), min: 0, max: 1000 }, { name: 'duplicateThreshold', label: 'Duplicate similarity threshold (0.5–0.99)', type: 'number', defaultValue: String(st.duplicateThreshold), min: 0.5, max: 0.99, step: 0.01 }, { name: 'aiEnabled', label: 'AI features on', type: 'checkbox', defaultChecked: st.aiEnabled }, { name: 'communityEnabled', label: 'Community on', type: 'checkbox', defaultChecked: st.communityEnabled }, { name: 'announceWinners', label: 'Post Daily Challenge winners to Notices every Sunday', type: 'checkbox', defaultChecked: st.announceWinners }, { name: 'weeklyReward', label: 'Weekly reward (shown in the notice, optional)', type: 'text', defaultValue: st.weeklyReward ?? '' }, { name: 'weeklyBonusXp', label: 'Bonus XP for each weekly winner (0–100)', type: 'number', defaultValue: String(st.weeklyBonusXp), min: 0, max: 100 }]} />
           <div className="mt-3 border-t border-line pt-3"><ActionButton action={A.announceWinnersAction} label="Post last week's winners now" className="btn-outline py-1.5 text-sm" /></div>
         </Panel> : <Panel title="Settings"><p className="text-sm text-muted">Only Open Book managers change these.</p></Panel>}
+        {manager && <Panel title="Google Search for students (study questions only)">
+          <QuickForm action={A.webPolicyAction} submit="Save Google Search settings" reset={false} cols={2} fields={[
+            { name: 'webSearchEnabled', label: 'Allow Google search in the student assistant', type: 'checkbox', defaultChecked: st.webSearchEnabled },
+            { name: 'dailyWebSearches', label: 'Google searches per student per day', type: 'number', defaultValue: String(st.dailyWebSearches), min: 0, max: 200 },
+            { name: 'webAllow', label: 'Preferred sites (one per line; .gov.in = any site ending in .gov.in)', type: 'textarea', rows: 6, defaultValue: st.webAllow.join('\n'), maxLength: 16000 },
+            { name: 'webBlock', label: 'Blocked sites (answers citing these are withheld)', type: 'textarea', rows: 6, defaultValue: st.webBlock.join('\n'), maxLength: 40000 },
+          ]} />
+          <p className="mt-2 text-xs text-muted">The public admission chat never uses Google. Students: adult, gambling, piracy and leaked-paper questions are refused before searching; self-harm topics go to the wellbeing protocol with no search; during a live exam the assistant is off. Every search is logged in the student's history and in ai_query_audit.</p>
+        </Panel>}
       </>
     );
   }

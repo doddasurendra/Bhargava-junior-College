@@ -86,6 +86,7 @@ export function VoiceAgent({ embedded = false }: { embedded?: boolean }) {
   const [dragging, setDragging] = useState(false);
   const [said, setSaid] = useState('');
   const panelRef = useRef<HTMLElement | null>(null);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
   const drag = useRef<{ sx: number; sy: number; x: number; y: number; id: number; moved: boolean } | null>(null);
   const pillDrag = useRef<{ sy: number; y: number; id: number; moved: boolean } | null>(null);
   const suppressClick = useRef(false);
@@ -336,6 +337,8 @@ export function VoiceAgent({ embedded = false }: { embedded?: boolean }) {
   }
 
   useEffect(() => () => end(false), []); // eslint-disable-line react-hooks/exhaustive-deps
+  // keep the latest transcript / answer line in view inside the scrolling body
+  useEffect(() => { const b = bodyRef.current; if (b && (heard || answer)) b.scrollTop = b.scrollHeight; }, [heard, answer, sources]);
 
   // ---- moving the panel and the floating button (mouse, touch and pen via Pointer Events; keyboard on the handles)
   // Moving never touches the conversation: no restart of recognition, microphone or audio.
@@ -504,9 +507,9 @@ export function VoiceAgent({ embedded = false }: { embedded?: boolean }) {
       data-testid="voice-panel"
       data-minimized={minimized ? 'true' : 'false'}
       style={embedded ? undefined : mobile
-        ? { left: 0, right: 0, bottom: 0, top: 'auto', maxHeight: sheet === 'full' ? '88vh' : '70vh', transform: sheetDy ? `translateY(${Math.max(-120, sheetDy)}px)` : undefined, paddingBottom: 'env(safe-area-inset-bottom)' }
-        : pos ? { left: pos.x, top: pos.y, bottom: 'auto', right: 'auto' } : undefined}
-      className={`${embedded ? 'card mx-auto max-w-xl' : mobile ? 'fixed z-[60] w-full overflow-y-auto rounded-t-2xl border border-line bg-surface shadow-2xl' : `fixed bottom-36 left-4 z-[60] w-[min(92vw,380px)] md:bottom-24 rounded-2xl border border-line bg-surface shadow-2xl ${dragging ? 'ring-2 ring-gold' : ''}`} overflow-hidden`}
+        ? { left: 0, right: 0, bottom: 0, top: 'auto', maxHeight: sheet === 'full' ? 'calc(100dvh - 24px)' : 'calc(100dvh - 140px)', transform: sheetDy ? `translateY(${Math.max(-120, sheetDy)}px)` : undefined, paddingBottom: 'env(safe-area-inset-bottom)' }
+        : { maxHeight: 'calc(100dvh - 140px)', ...(pos ? { left: pos.x, top: pos.y, bottom: 'auto', right: 'auto' } : {}) }}
+      className={`${embedded ? 'card mx-auto max-w-xl' : mobile ? 'fixed z-[60] flex w-full flex-col rounded-t-2xl border border-line bg-surface shadow-2xl' : `fixed bottom-36 left-4 z-[60] flex w-[min(92vw,380px)] flex-col md:bottom-24 rounded-2xl border border-line bg-surface shadow-2xl ${dragging ? 'ring-2 ring-gold' : ''}`} overflow-hidden`}
     >
       {!embedded && mobile && <div aria-hidden className="flex justify-center bg-navy pt-2"><span className="h-1.5 w-12 rounded-full bg-white/50" /></div>}
       <header
@@ -521,7 +524,7 @@ export function VoiceAgent({ embedded = false }: { embedded?: boolean }) {
         aria-label={embedded ? undefined : `${T[lang].moveLabel}. ${T[lang].drag}`}
         title={embedded ? undefined : T[lang].drag}
         data-testid="voice-header"
-        className={`flex items-center gap-2 bg-navy px-3 py-3 text-white ${embedded ? '' : 'cursor-grab touch-none select-none active:cursor-grabbing focus:outline-none focus-visible:ring-2 focus-visible:ring-gold'}`}
+        className={`flex shrink-0 items-center gap-2 bg-navy px-3 py-3 text-white ${embedded ? '' : 'cursor-grab touch-none select-none active:cursor-grabbing focus:outline-none focus-visible:ring-2 focus-visible:ring-gold'}`}
       >
         {!embedded && <span aria-hidden data-drag-handle className="-ml-1 px-1 text-lg leading-none text-white/60" title={T[lang].drag}>⋮⋮</span>}
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -540,13 +543,14 @@ export function VoiceAgent({ embedded = false }: { embedded?: boolean }) {
         )}
       </header>
       <span className="sr-only" aria-live="polite" data-testid="voice-announce">{said}</span>
-      <div className={`${!embedded && minimized ? 'hidden' : 'flex'} flex-col items-center gap-3 px-5 py-6 text-center`} aria-hidden={!embedded && minimized ? true : undefined}>
-        <div className="relative grid h-28 w-28 place-items-center">
+      {/* body scrolls (right-side scrollbar); the conversation controls stay fixed at the bottom */}
+      <div ref={bodyRef} tabIndex={embedded ? undefined : 0} aria-label="Voice assistant conversation" data-testid="voice-body" className={`${!embedded && minimized ? 'hidden' : 'flex'} ${embedded ? '' : 'bjc-scroll min-h-0 flex-1'} flex-col items-center gap-3 px-5 py-5 text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold`} aria-hidden={!embedded && minimized ? true : undefined}>
+        <div className="relative grid h-28 w-28 shrink-0 place-items-center">
           <span aria-hidden className={`absolute inset-0 rounded-full ${status === 'LISTENING' ? 'animate-ping bg-gold/30' : status === 'SPEAKING' ? 'animate-pulse bg-maroon/25' : busy ? 'animate-spin border-4 border-gold/40 border-t-gold' : ''}`} />
           <span aria-hidden className="relative grid h-24 w-24 place-items-center rounded-full bg-gradient-to-br from-gold-100 to-white text-5xl shadow-inner dark:from-gold/30 dark:to-navy">👩‍💼</span>
         </div>
         {/* microphone activity */}
-        <div className="flex h-3 w-40 items-end justify-center gap-0.5" aria-label={active.current ? 'Microphone is on' : 'Microphone is off'} role="img">
+        <div className="flex h-3 w-40 shrink-0 items-end justify-center gap-0.5" aria-label={active.current ? 'Microphone is on' : 'Microphone is off'} role="img">
           {Array.from({ length: 12 }, (_, i) => <span key={i} className={`w-2 rounded-sm transition-all duration-75 ${active.current && level * 12 > i ? 'bg-gold' : 'bg-line'}`} style={{ height: `${4 + (i % 4) * 2}px` }} />)}
         </div>
         <p role="status" aria-live="polite" className={`min-h-[2.5rem] text-sm ${status === 'ERROR' ? 'text-maroon' : 'text-heading'}`}>{status === 'ERROR' && error ? error : STATUS_TEXT[status]}</p>
@@ -556,20 +560,8 @@ export function VoiceAgent({ embedded = false }: { embedded?: boolean }) {
             <button key={l} type="button" onClick={() => changeLang(l)} aria-pressed={lang === l} className={`rounded-full px-3 py-1 text-xs ${lang === l ? 'bg-navy text-white dark:bg-gold dark:text-navy-950' : 'border border-line text-muted hover:text-heading'}`}>{LANG_LABEL[l]}</button>
           ))}
         </div>
-
-        {!supported ? (
-          <p className="text-sm text-muted">Voice conversations need Chrome, Edge or Safari. <Link href="/" className="underline">Use the chat assistant</Link> instead.</p>
-        ) : (
-          <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="Conversation controls">
-            <button type="button" onClick={start} disabled={status !== 'IDLE' && status !== 'ERROR' && status !== 'STOPPED'} className="btn-primary px-5 py-2.5 disabled:opacity-40">🎙️ Start conversation</button>
-            <button type="button" onClick={stopConversation} disabled={status === 'IDLE' || status === 'STOPPED' || status === 'ERROR'} className="btn-outline px-4 py-2.5 disabled:opacity-40">⏹ Stop conversation</button>
-            {!embedded && <button type="button" onClick={close} className="btn-outline px-4 py-2.5">✕ Close</button>}
-            {status !== 'IDLE' && status !== 'STOPPED' && status !== 'ERROR' && <button type="button" onClick={() => { setMuted((m) => !m); if (!muted) { turn.current++; stopAudio(); if (active.current) setStatus('LISTENING'); } }} aria-pressed={muted} className="btn-outline px-4 py-2.5">{muted ? '🔇 Unmute' : '🔊 Mute'}</button>}
-            {(heard || answer) && <button type="button" onClick={restart} className="px-2 py-2.5 text-xs text-muted underline">Clear conversation</button>}
-          </div>
-        )}
         {(heard || answer) && (
-          <div className="w-full space-y-2 rounded-xl bg-bg p-3 text-left text-sm" aria-label="Captions">
+          <div className="w-full space-y-2 rounded-xl bg-bg p-3 text-left text-sm" aria-label="Captions" data-testid="voice-captions">
             {heard && <p><span className="text-xs font-semibold uppercase text-muted">You</span><br />{heard}</p>}
             {answer && <p><span className="text-xs font-semibold uppercase text-muted">Assistant</span><br />{answer}</p>}
             {sources.length > 0 && <p className="text-xs text-muted">Sources: {sources.map((s, i) => <Link key={s.href + i} href={s.href} className="mr-2 underline">{s.label}</Link>)}</p>}
@@ -580,7 +572,19 @@ export function VoiceAgent({ embedded = false }: { embedded?: boolean }) {
           {voiceKind === 'browser' && ' Using this device’s voice.'}{latency !== null && ` Answered in ${(latency / 1000).toFixed(1)} s.`}
         </p>
       </div>
-    </section>
+      <div className={`${!embedded && minimized ? 'hidden' : 'block'} shrink-0 border-t border-line bg-surface px-4 py-3`} data-testid="voice-footer">
+        {!supported ? (
+          <p className="text-center text-sm text-muted">Voice conversations need Chrome, Edge or Safari. <Link href="/" className="underline">Use the chat assistant</Link> instead.</p>
+        ) : (
+          <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="Conversation controls">
+            <button type="button" onClick={start} disabled={status !== 'IDLE' && status !== 'ERROR' && status !== 'STOPPED'} className="btn-primary px-5 py-2.5 disabled:opacity-40">🎙️ Start conversation</button>
+            <button type="button" onClick={stopConversation} disabled={status === 'IDLE' || status === 'STOPPED' || status === 'ERROR'} className="btn-outline px-4 py-2.5 disabled:opacity-40">⏹ Stop conversation</button>
+            {!embedded && <button type="button" onClick={close} className="btn-outline px-4 py-2.5">✕ Close</button>}
+            {status !== 'IDLE' && status !== 'STOPPED' && status !== 'ERROR' && <button type="button" onClick={() => { setMuted((m) => !m); if (!muted) { turn.current++; stopAudio(); if (active.current) setStatus('LISTENING'); } }} aria-pressed={muted} className="btn-outline px-4 py-2.5">{muted ? '🔇 Unmute' : '🔊 Mute'}</button>}
+            {(heard || answer) && <button type="button" onClick={restart} className="px-2 py-2.5 text-xs text-muted underline">Clear conversation</button>}
+          </div>
+        )}
+      </div>    </section>
   );
 
   if (embedded) return panel;

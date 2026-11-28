@@ -106,9 +106,15 @@ export function ChatWidget({ facts }: { facts: BotFacts }) {
     return () => clearTimeout(t);
   }, [pathname, open]);
 
+  // Auto-scroll to the newest message unless the visitor scrolled up to read; then offer "↓ New message".
+  const atBottom = useRef(true);
+  const [newBelow, setNewBelow] = useState(false);
+  const toBottom = (smooth = true) => { scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: smooth ? 'smooth' : 'auto' }); setNewBelow(false); };
+  const onScroll = () => { const el = scroller.current; if (!el) return; atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48; if (atBottom.current) setNewBelow(false); };
   useEffect(() => {
-    scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: 'smooth' });
-  }, [lines, stage, typing, needsConsent]);
+    const mine = lines[lines.length - 1]?.from === 'user';
+    if (atBottom.current || mine) toBottom(); else setNewBelow(true);
+  }, [lines, stage, typing, needsConsent]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const poll = useCallback(async () => {
     if (!session) return;
@@ -276,8 +282,8 @@ export function ChatWidget({ facts }: { facts: BotFacts }) {
       </button>
 
       {open && (
-        <section role="dialog" aria-label="Bhargava Admission Assistant" data-floating-widget="chat-panel" className="fixed inset-x-2 bottom-[9.5rem] z-50 flex max-h-[70vh] animate-rise flex-col overflow-hidden rounded-2xl bg-surface shadow-2xl ring-1 ring-line md:inset-x-auto md:bottom-24 md:right-6 md:h-[560px] md:w-[380px]">
-          <header className="flex items-center gap-3 bg-navy px-4 py-3 text-white">
+        <section role="dialog" aria-label="Bhargava Admission Assistant" data-floating-widget="chat-panel" className="fixed inset-x-2 bottom-[9.5rem] z-50 flex max-h-[calc(100dvh-140px)] animate-rise flex-col overflow-hidden rounded-2xl bg-surface shadow-2xl ring-1 ring-line md:inset-x-auto md:bottom-24 md:right-6 md:h-[560px] md:w-[380px]">
+          <header className="flex shrink-0 items-center gap-3 bg-navy px-4 py-3 text-white">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={college.logoSrc} alt="" width={36} height={36} className="h-9 w-9 rounded-full bg-white" />
             <div className="min-w-0 flex-1">
@@ -291,7 +297,8 @@ export function ChatWidget({ facts }: { facts: BotFacts }) {
             )}
           </header>
 
-          <div ref={scroller} className="flex-1 space-y-2 overflow-y-auto bg-bg p-3" aria-live="polite">
+          <div className="relative flex min-h-0 flex-1 flex-col">
+          <div ref={scroller} onScroll={onScroll} tabIndex={0} aria-label="Conversation" data-testid="chat-scroll" className="bjc-scroll min-h-0 flex-1 space-y-2 bg-bg p-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold" aria-live="polite">
             {lines.map((l) => (
               <div key={l.key} className={`flex ${l.from === 'user' ? 'justify-end' : 'justify-start'}`}>
                 {l.from === 'system' ? (
@@ -377,9 +384,11 @@ export function ChatWidget({ facts }: { facts: BotFacts }) {
             )}
             {error && stage !== 'form' && <p className="text-center text-xs text-maroon">{error}</p>}
           </div>
+          {newBelow && <button type="button" data-testid="chat-new-message" onClick={() => toBottom()} className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-navy px-3 py-1 text-xs font-semibold text-white shadow-lg dark:bg-gold dark:text-navy-950">↓ New message</button>}
+          </div>
 
           {(stage === 'bot' || stage === 'live') && (
-            <form onSubmit={send} className="flex gap-2 border-t border-line p-2">
+            <form onSubmit={send} className="flex shrink-0 gap-2 border-t border-line p-2">
               <label className="sr-only" htmlFor="chat-input">
                 Message
               </label>
@@ -398,7 +407,7 @@ export function ChatWidget({ facts }: { facts: BotFacts }) {
             </form>
           )}
           {stage === 'bot' && (
-            <p className="px-3 pb-2 text-[10px] leading-4 text-muted">
+            <p className="shrink-0 px-3 pb-2 text-[10px] leading-4 text-muted">
               AI assistant answering from our published information; it can make mistakes, and we never promise ranks or seats.{' '}
               <button type="button" className="underline" onClick={() => setStage('form')}>
                 Talk to a person

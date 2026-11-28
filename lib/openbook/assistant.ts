@@ -3,7 +3,8 @@ import 'server-only';
 import { z } from 'zod';
 import { screenText } from '../studentLife/wellbeing';
 import { obBookPages, obBooks, obMockAttempts, obSessions } from './collections';
-import { need, OpenBookError, store, useQuota } from './core';
+import { need, OpenBookError, settings, store, useQuota } from './core';
+import { auditWebSearch, googleSearchConfigured, unsafeQuery, webStudyAnswer } from '../ai/googleSearch';
 import { aiConfigured, callJson, S } from './llm';
 import { tokens } from './text';
 
@@ -57,7 +58,11 @@ const TASK: Record<Task, string> = {
   tutor_page: 'You are a voice tutor reading and discussing a page with the student. Explain what the page says in simple spoken language and invite questions.',
 };
 
-export interface AskInput { studentId: string; task: Task; question: string; lang: Lang; bookId?: string | null; pages?: number[]; selection?: string | null; sessionId?: string | null; kind?: 'assistant' | 'tutor' | 'reader' }
+/** web: 'auto' = search Google only if Open Book doesn't answer (default) · 'on' = the student tapped "Search Google" · 'off' = toggle off */
+export interface AskInput { studentId: string; task: Task; question: string; lang: Lang; bookId?: string | null; pages?: number[]; selection?: string | null; sessionId?: string | null; kind?: 'assistant' | 'tutor' | 'reader'; web?: 'auto' | 'on' | 'off' }
+type Web = { text: string; sources: { title: string; url: string }[]; suggestionsHtml: string | null };
+/** Study questions may use Google; selection tools (translate, summarise a page…) stay on the student's own material. */
+const WEB_TASKS: Task[] = ['answer', 'explain', 'tutor_explain'];
 
 async function passagesFor(i: AskInput): Promise<Passage[]> {
   if (i.bookId && i.pages?.length) {
@@ -75,22 +80,67 @@ async function inLiveExam(studentId: string) {
   return (await obMockAttempts.list(store(), { k1: studentId })).some((a) => a.data.status === 'in_progress' && Date.parse(a.data.endsAt) > now);
 }
 
-export async function ask(i: AskInput): Promise<{ answer: string; sources: Source[]; mode: 'ai' | 'extract' | 'safety'; found: boolean; sessionId: string }> {
+export async function ask(i: AskInput): Promise<{ answer: string; sources: Source[]; mode: 'ai' | 'extract' | 'safety'; found: boolean; sessionId: string; web: Web | null; webNote: string | null }> {
   need(i.question.trim() || i.selection?.trim(), 'Type a question or select some text.');
   const text = [i.question, i.selection].filter(Boolean).join(' ');
   // students get no fee information from any assistant (college rule)
-  if (isPersonalFeeQuestion(i.question)) { const msg = feesParentOnly(i.lang ?? 'en'); return { answer: msg, sources: [], mode: 'extract', found: true, sessionId: await log(i, msg, []) }; }
+  if (isPersonalFeeQuestion(i.question)) { const msg = feesParentOnly(i.lang ?? 'en'); return { answer: msg, sources: [], mode: 'extract', found: true, sessionId: await log(i, msg, []), web: null, webNote: null }; }
   const safety = await screenText('chat', `openbook:${i.studentId}:${Date.now()}`, i.studentId, text).catch(() => null);
-  if (safety) { const msg = [safety.message, ...safety.helplines.map((h) => `${h.name}: ${h.number}${h.hours ? ` (${h.hours})` : ''}`)].join('\n'); return { answer: msg, sources: [], mode: 'safety', found: true, sessionId: await log(i, msg, []) }; }
-  if (i.task.startsWith('tutor') && (await inLiveExam(i.studentId))) throw new OpenBookError('You have a mock test running. The tutor is paused until you submit it.');
+  if (safety) { const msg = [safety.message, ...safety.helplines.map((h) => `${h.name}: ${h.number}${h.hours ? ` (${h.hours})` : ''}`)].join('\n'); return { answer: msg, sources: [], mode: 'safety', found: true, sessionId: await log(i, msg, []), web: null, webNote: null }; }
+  // during a live online exam the assistant (and Google search) is off for this student
+  if (await inLiveExam(i.studentId)) throw new OpenBookError(i.task.startsWith('tutor') ? 'You have a mock test running. The tutor is paused until you submit it.' : 'You have an exam running. The assistant and Google search are paused until you submit it.');
   const passages = await passagesFor(i);
-  if (!aiConfigured()) {
-    if (i.task === 'translate' || i.task === 'simplify' || i.task === 'mindmap' || i.task.startsWith('tutor')) throw new (await import('./llm')).AiNotConfigured();
+  const s = await settings();
+  const webEligible = WEB_TASKS.includes(i.task) && !i.selection && s.webSearchEnabled && googleSearchConfigured() && i.web !== 'off';
+
+  let answer: string, sources: Source[], mode: 'ai' | 'extract', found: boolean;
+  const extract = () => {
     const top = passages.slice(0, 3);
-    const answer = top.length ? `AI answers are not configured yet, so here are the most relevant passages from Open Book:\n\n${top.map((p) => `“${p.text.replace(/\s+/g, ' ').slice(0, 600)}…” (${p.title}, p. ${p.page})`).join('\n\n')}` : 'This is not in the Open Book sources available to me, and AI answers are not configured yet. Try different words or ask your teacher.';
-    const sources = top.map((p) => ({ label: `${p.title}, p. ${p.page}`, bookId: p.bookId, page: p.page }));
-    return { answer, sources, mode: 'extract', found: top.length > 0, sessionId: await log(i, answer, sources) };
+    return {
+      answer: top.length ? `Here are the most relevant passages from Open Book:\n\n${top.map((p) => `“${p.text.replace(/\s+/g, ' ').slice(0, 600)}…” (${p.title}, p. ${p.page})`).join('\n\n')}` : 'This is not in the Open Book sources available to me.',
+      sources: top.map((p) => ({ label: `${p.title}, p. ${p.page}`, bookId: p.bookId, page: p.page })), found: false,
+    };
+  };
+  if (!aiConfigured()) {
+    if (!webEligible && (i.task === 'translate' || i.task === 'simplify' || i.task === 'mindmap' || i.task.startsWith('tutor'))) throw new (await import('./llm')).AiNotConfigured();
+    const e = extract();
+    ({ answer, sources, found } = e); mode = 'extract';
+    if (!webEligible) answer = `AI answers are not configured yet. ${answer}`;
+  } else {
+    try {
+      const r = await localAnswer(i, passages);
+      ({ answer, sources, found } = r); mode = 'ai';
+    } catch (e) {
+      // Claude unavailable (e.g. no credit): keep going with the book passages; Google can still answer
+      if (!webEligible || !(e instanceof OpenBookError)) throw e;
+      console.error('[openbook] local AI failed, using passages', (e as Error).message);
+      ({ answer, sources, found } = extract()); mode = 'extract';
+    }
   }
+
+  // Google: only for study questions, only when Open Book did not answer (or the student asked for it)
+  let web: Web | null = null, webNote: string | null = null;
+  if (webEligible && (i.web === 'on' || !found)) {
+    const why = unsafeQuery(text);
+    if (why) webNote = why === 'self-harm' ? 'Web search is not used for this topic. Please talk to the college counsellor or a trusted adult.' : 'Web search is not available for this kind of question. Ask about your studies instead.';
+    else {
+      try {
+        await useQuota(i.studentId, 'web');
+        const r = await webStudyAnswer(i.question || text, i.lang, { allow: s.webAllow, block: s.webBlock });
+        await auditWebSearch(i.studentId, i.question || text, r.answer?.sources.length ?? 0, r.withheld ? 'web_search_withheld' : 'web_search');
+        if (r.answer) web = { text: r.answer.text, sources: r.answer.sources, suggestionsHtml: r.answer.suggestionsHtml };
+        else webNote = r.withheld?.startsWith('blocked') ? 'The web results came from sites that are not allowed for students, so they are not shown.' : 'Google did not find a reliable source for this.';
+      } catch (e) {
+        webNote = e instanceof OpenBookError ? e.message : 'Google search is not available right now. Please try again later.';
+        if (!(e instanceof OpenBookError)) console.error('[openbook] web search failed', (e as Error).message);
+      }
+    }
+  }
+  return { answer, sources, mode, found, sessionId: await log(i, answer, sources, web), web, webNote };
+}
+
+/** Answer from the student's Open Book passages with Claude (the original behaviour). */
+async function localAnswer(i: AskInput, passages: Passage[]): Promise<{ answer: string; sources: Source[]; found: boolean }> {
   await useQuota(i.studentId, i.task.startsWith('tutor') ? 'voice' : 'ai');
   const history = i.sessionId ? (await obSessions.get(store(), i.sessionId))?.data.turns.slice(-8) ?? [] : [];
   const r = await callJson({
@@ -112,14 +162,13 @@ Reply in ${LANG_NAME[i.lang]} (keep formulas and symbols). Plain text. Age-appro
   }
   const sources = r.data.sources.map((s) => passages[s.passage - 1]).filter(Boolean).map((p) => ({ label: `${p.title}, p. ${p.page}`, bookId: p.bookId, page: p.page }));
   const uniq = sources.filter((s, n) => sources.findIndex((x) => x.label === s.label) === n);
-  return { answer: r.data.answer + pathNote, sources: uniq, mode: 'ai', found: r.data.found, sessionId: await log(i, r.data.answer + pathNote, uniq) };
+  return { answer: r.data.answer + pathNote, sources: uniq, found: r.data.found };
 }
-
-async function log(i: AskInput, answer: string, sources: Source[]) {
+async function log(i: AskInput, answer: string, sources: Source[], web: Web | null = null) {
   const now = new Date().toISOString();
   const prev = i.sessionId ? await obSessions.get(store(), i.sessionId) : null;
   const kind = i.kind ?? (i.task.startsWith('tutor') ? 'tutor' : 'assistant');
-  const turns = [...(prev && prev.data.studentId === i.studentId ? prev.data.turns : []), { role: 'user' as const, text: (i.question || `[${i.task}] ${i.selection ?? ''}`).slice(0, 12000), sources: [], at: now }, { role: 'assistant' as const, text: answer.slice(0, 12000), sources, at: now }].slice(-200);
+  const turns = [...(prev && prev.data.studentId === i.studentId ? prev.data.turns : []), { role: 'user' as const, text: (i.question || `[${i.task}] ${i.selection ?? ''}`).slice(0, 12000), sources: [], at: now }, { role: 'assistant' as const, text: answer.slice(0, 12000), sources, at: now, web: web ? { text: web.text.slice(0, 12000), sources: web.sources.slice(0, 20), suggestionsHtml: web.suggestionsHtml?.slice(0, 40_000) ?? null } : null }].slice(-200);
   const r = await obSessions.put(store(), { studentId: i.studentId, kind, title: (prev?.data.title ?? (i.question || i.task)).slice(0, 200), lang: i.lang, mode: i.task, turns }, prev && prev.data.studentId === i.studentId ? prev.id : undefined);
   return r.id;
 }

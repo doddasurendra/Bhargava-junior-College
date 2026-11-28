@@ -204,3 +204,10 @@ export async function settingsAction(_: ActionState, fd: FormData) {
   const u = await requireStaff();
   return run(() => saveSettings(u, { model: s(fd, 'model'), dailyQuestions: Number(s(fd, 'dailyQuestions')), dailyAiCalls: Number(s(fd, 'dailyAiCalls')), dailyVoiceTurns: Number(s(fd, 'dailyVoiceTurns')), duplicateThreshold: Number(s(fd, 'duplicateThreshold')), aiEnabled: fd.get('aiEnabled') === 'on', communityEnabled: fd.get('communityEnabled') === 'on', announceWinners: fd.get('announceWinners') === 'on', weeklyReward: s(fd, 'weeklyReward'), weeklyBonusXp: Number(s(fd, 'weeklyBonusXp') ?? 0) }), 'Settings saved.');
 }
+
+/** Google Search for students: on/off, daily limit, allow and block lists (one domain per line). */
+export async function webPolicyAction(_: ActionState, fd: FormData) {
+  const u = await requireStaff();
+  const lines = (k: string) => String(fd.get(k) ?? '').split(/[\n,]+/).map((x) => x.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '')).filter((x) => /^\.?[a-z0-9.-]{2,80}$/.test(x)).slice(0, 500);
+  return run(() => saveSettings(u, { webSearchEnabled: fd.get('webSearchEnabled') === 'on', dailyWebSearches: Math.min(200, Math.max(0, Number(s(fd, 'dailyWebSearches') ?? 30) || 0)), webAllow: lines('webAllow'), webBlock: lines('webBlock') }), 'Google Search settings saved.');
+}

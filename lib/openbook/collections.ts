@@ -216,7 +216,9 @@ export const obSessions = collection({
   name: 'ob_sessions',
   schema: z.object({
     studentId: z.string().max(80), kind: z.enum(['generator', 'assistant', 'tutor', 'scanner', 'reader']), title: z.string().max(200), lang: z.enum(['en', 'te', 'hi']).default('en'), mode: opt(40),
-    turns: z.array(z.object({ role: z.enum(['user', 'assistant']), text: z.string().max(12_000), sources: z.array(z.object({ label: z.string().max(300), bookId: z.string().nullable(), page: z.number().nullable() })).default([]), at: z.string() })).max(200),
+    turns: z.array(z.object({ role: z.enum(['user', 'assistant']), text: z.string().max(12_000), sources: z.array(z.object({ label: z.string().max(300), bookId: z.string().nullable(), page: z.number().nullable(), url: z.string().max(2000).nullable().optional() })).default([]), at: z.string(),
+      /** Google Search grounding shown with this answer (kept only for this student's own chat history) */
+      web: z.object({ text: z.string().max(12_000), sources: z.array(z.object({ title: z.string().max(300), url: z.string().max(2000) })).max(20), suggestionsHtml: z.string().max(40_000).nullable() }).nullable().optional() })).max(200),
   }),
   k1: (d) => d.studentId,
   k2: (d) => d.kind,
@@ -323,5 +325,10 @@ export const obSettings = collection({
     model: z.string().max(60).default('claude-opus-5-5'), dailyQuestions: z.number().int().min(0).max(1000).default(60), dailyAiCalls: z.number().int().min(0).max(2000).default(80),
     dailyVoiceTurns: z.number().int().min(0).max(1000).default(40), duplicateThreshold: z.number().min(0.5).max(0.99).default(0.82), communityEnabled: z.boolean().default(true), aiEnabled: z.boolean().default(true),
     announceWinners: z.boolean().default(true), weeklyReward: z.string().max(200).nullable().default(null), weeklyBonusXp: z.number().int().min(0).max(100).default(0),
+    /** Student AI assistant: Google Search grounding (Gemini). Admins edit these on Open Book › Settings. */
+    webSearchEnabled: z.boolean().default(true),
+    dailyWebSearches: z.number().int().min(0).max(200).default(30),
+    webAllow: z.array(z.string().max(80)).max(200).default(['ncert.nic.in', 'nta.ac.in', 'nta.nic.in', 'jeeadv.ac.in', 'nptel.ac.in', 'swayam.gov.in', 'ndl.iitkgp.ac.in', 'khanacademy.org', 'wikipedia.org', '.gov.in', '.ac.in', '.edu']),
+    webBlock: z.array(z.string().max(80)).max(500).default(['pornhub.com', 'xvideos.com', 'xnxx.com', 'onlyfans.com', 'bet365.com', '1xbet.com', 'stake.com', 'dream11.com', 'thepiratebay.org', '1337x.to', 'libgen.is', 'libgen.rs', 'z-library.se', 'annas-archive.org', 'sci-hub.se', 'pdfdrive.com', 'telegram.me', 't.me']),
   }),
 });

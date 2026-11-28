@@ -37,15 +37,15 @@ export async function saveSettings(u: Staff, patch: Record<string, unknown>) {
   return next;
 }
 
-export type UsageKind = 'questions' | 'ai' | 'voice';
+export type UsageKind = 'questions' | 'ai' | 'voice' | 'web';
 /** Counts one use; throws when today's limit is reached (cost control, §26). */
 export async function useQuota(who: string, kind: UsageKind, n = 1) {
   const s = await settings();
-  const limit = kind === 'questions' ? s.dailyQuestions : kind === 'voice' ? s.dailyVoiceTurns : s.dailyAiCalls;
+  const limit = kind === 'questions' ? s.dailyQuestions : kind === 'voice' ? s.dailyVoiceTurns : kind === 'web' ? s.dailyWebSearches : s.dailyAiCalls;
   const date = todayIST();
   const row = (await obUsage.list(store(), { k1: who, k2: date }))[0];
   const counts = { ...(row?.data.counts ?? {}) };
-  if ((counts[kind] ?? 0) + n > limit) throw new OpenBookError(`Daily limit reached (${limit} ${kind === 'questions' ? 'questions' : kind === 'voice' ? 'voice turns' : 'AI requests'} a day). It resets at midnight.`);
+  if ((counts[kind] ?? 0) + n > limit) throw new OpenBookError(`Daily limit reached (${limit} ${kind === 'questions' ? 'questions' : kind === 'voice' ? 'voice turns' : kind === 'web' ? 'Google searches' : 'AI requests'} a day). It resets at midnight.`);
   counts[kind] = (counts[kind] ?? 0) + n;
   await obUsage.put(store(), { who, date, counts }, row?.id);
 }
@@ -106,4 +106,11 @@ export function examOrThrow(id: string): Exam {
   const e = EXAM_BY_ID.get(id);
   need(e, 'Choose an examination.');
   return e!;
+}
+
+/** Google searches by students: today and this month (cost: 5,000 free a month, then billed per search). */
+export async function webSearchUsage(today = todayIST()) {
+  const rows = (await obUsage.list(store())).map((r) => r.data);
+  const sum = (f: (d: string) => boolean) => rows.filter((r) => f(r.date)).reduce((n, r) => n + (r.counts.web ?? 0), 0);
+  return { today: sum((d) => d === today), month: sum((d) => d.slice(0, 7) === today.slice(0, 7)), students: new Set(rows.filter((r) => r.date.slice(0, 7) === today.slice(0, 7) && (r.counts.web ?? 0) > 0).map((r) => r.who)).size };
 }

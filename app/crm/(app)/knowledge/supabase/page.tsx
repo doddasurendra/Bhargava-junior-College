@@ -6,6 +6,8 @@ import { requireStaff } from '@/lib/crm/auth';
 import { isDeveloper } from '@/lib/crm/permissions';
 import { formatDateTime } from '@/lib/dates';
 import { healthReport } from '@/lib/kb/health';
+import { webSearchUsage } from '@/lib/openbook/core';
+import { googleSearchConfigured } from '@/lib/ai/googleSearch';
 
 export const metadata = { title: 'Supabase integration' };
 
@@ -16,6 +18,7 @@ export default async function SupabasePage() {
   const user = await requireStaff('kb.view');
   if (!(isDeveloper(user) || user.roles[0] === 'super_admin')) return <Panel title="Supabase integration"><p className="text-sm text-muted">Super Admin / Developer only.</p></Panel>;
   const h = await healthReport();
+  const web = await webSearchUsage();
   const rlsOff = h.database.db?.tables.filter((t) => !t.rls) ?? [];
   return (
     <div className="space-y-5">
@@ -66,6 +69,7 @@ export default async function SupabasePage() {
           <Panel title="pgvector & index">
             <ul className="space-y-1 text-sm">
               <li>pgvector extension: {ok(h.vector.pgvector)}</li>
+              <li>Google Search (student assistant, Gemini grounding): {googleSearchConfigured() ? `${web.today} searches today · ${web.month} this month · ${web.students} student(s)` : 'not configured (GOOGLE_AI_STUDIO_API_KEY)'}</li>
               <li>Embeddings: {h.vector.configured ? `${h.vector.model}, ${h.vector.dim} dims · ${h.vector.embedded} embedded, ${h.vector.missing} missing (embedded on first use)` : 'not configured (VOYAGE_API_KEY): keyword search only'}</li>
               <li>Stored vectors in kb_embeddings: {h.vector.stored ?? '–'}</li>
               <li>Index: {h.vector.chunks} chunks, built {formatDateTime(h.vector.indexBuiltAt)} in {h.vector.indexMs} ms</li>

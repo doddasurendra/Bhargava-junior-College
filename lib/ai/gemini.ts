@@ -19,11 +19,15 @@ let working: string | null = null;
 
 export interface GeminiTurn { role: 'user' | 'model'; text: string }
 
-export async function geminiGenerate(c: { system: string; turns: GeminiTurn[]; maxTokens?: number; json?: boolean; thinking?: 'MINIMAL' | 'LOW' | 'MEDIUM' }) {
+export interface Grounding { chunks: { uri: string; title: string }[]; queries: string[]; suggestionsHtml: string | null }
+
+export async function geminiGenerate(c: { system: string; turns: GeminiTurn[]; maxTokens?: number; json?: boolean; thinking?: 'MINIMAL' | 'LOW' | 'MEDIUM'; googleSearch?: boolean }) {
   const body = {
     systemInstruction: { parts: [{ text: c.system }] },
     contents: c.turns.map((t) => ({ role: t.role, parts: [{ text: t.text }] })),
     generationConfig: { maxOutputTokens: c.maxTokens ?? 1024, thinkingConfig: { thinkingLevel: c.thinking ?? 'MINIMAL' }, ...(c.json ? { responseMimeType: 'application/json' } : {}) },
+    // Grounding with Google Search (current models: the google_search tool)
+    ...(c.googleSearch ? { tools: [{ google_search: {} }] } : {}),
   };
   const list = working ? [working, ...MODELS().filter((m) => m !== working)] : MODELS();
   let last: unknown = null;
@@ -33,11 +37,11 @@ export async function geminiGenerate(c: { system: string; turns: GeminiTurn[]; m
         method: 'POST',
         headers: { 'x-goog-api-key': key(), 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(c.json ? 100_000 : 25_000),
+        signal: AbortSignal.timeout(c.json ? 100_000 : c.googleSearch ? 45_000 : 25_000),
       });
       const j = (await r.json().catch(() => null)) as {
         error?: { message?: string; status?: string };
-        candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] }; finishReason?: string }[];
+        candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] }; finishReason?: string; groundingMetadata?: { groundingChunks?: { web?: { uri?: string; title?: string } }[]; webSearchQueries?: string[]; searchEntryPoint?: { renderedContent?: string } } }[];
         promptFeedback?: { blockReason?: string };
         usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
       } | null;
@@ -47,7 +51,9 @@ export async function geminiGenerate(c: { system: string; turns: GeminiTurn[]; m
       const text = (cand?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? '').join('').trim();
       if (!text) throw new GeminiError(`empty reply (${cand?.finishReason ?? 'no candidate'})`, 200);
       working = model;
-      return { text, model, usage: { input: j?.usageMetadata?.promptTokenCount ?? 0, output: j?.usageMetadata?.candidatesTokenCount ?? 0 } };
+      const gm = cand?.groundingMetadata;
+      const grounding: Grounding | null = gm ? { chunks: (gm.groundingChunks ?? []).map((g) => ({ uri: g.web?.uri ?? '', title: g.web?.title ?? '' })).filter((g) => g.uri), queries: gm.webSearchQueries ?? [], suggestionsHtml: gm.searchEntryPoint?.renderedContent ?? null } : null;
+      return { text, model, grounding, usage: { input: j?.usageMetadata?.promptTokenCount ?? 0, output: j?.usageMetadata?.candidatesTokenCount ?? 0 } };
     } catch (e) {
       last = e;
       const status = e instanceof GeminiError ? e.status : null;

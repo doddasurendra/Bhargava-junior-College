@@ -63,7 +63,7 @@ export async function readerFavourite(bookId: string) {
   const me = await obStudent();
   return run(() => L.toggleFavourite(me.studentId, bookId), undefined, ['/app/openbook']);
 }
-export async function readerAsk(input: { task: A.Task; question: string; lang: A.Lang; bookId: string | null; pages?: number[]; selection?: string | null; sessionId?: string | null }) {
+export async function readerAsk(input: { task: A.Task; question: string; lang: A.Lang; bookId: string | null; pages?: number[]; selection?: string | null; sessionId?: string | null; web?: 'auto' | 'on' | 'off' }) {
   const me = await obStudent();
   return run(() => A.ask({ ...input, studentId: me.studentId, kind: input.task.startsWith('tutor') ? 'tutor' : input.bookId ? 'reader' : 'assistant' }));
 }

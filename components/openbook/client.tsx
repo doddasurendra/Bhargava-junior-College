@@ -209,8 +209,16 @@ interface SpeechRec { lang: string; interimResults: boolean; onresult: (e: { res
 const LOCALE = { en: 'en-IN', te: 'te-IN', hi: 'hi-IN' } as const;
 
 /** Study assistant chat and the voice tutor (speech in → text answer → speech out, with barge-in). */
-export function Chat({ mode, tasks, initialSession, initialTurns, voice = false }: { mode: 'assistant' | 'tutor'; tasks: { id: string; label: string }[]; initialSession?: string | null; initialTurns?: { role: string; text: string; sources: { label: string; bookId: string | null; page: number | null }[] }[]; voice?: boolean }) {
-  const [turns, setTurns] = useState(initialTurns ?? []);
+type WebPart = { text: string; sources: { title: string; url: string }[]; suggestionsHtml: string | null };
+type ChatTurn = { role: string; text: string; sources: { label: string; bookId: string | null; page: number | null }[]; web?: WebPart | null; webNote?: string | null; question?: string };
+
+/** Google's Search Suggestions (required with grounded results), shown unmodified in an isolated frame. */
+function SearchSuggestions({ html }: { html: string }) {
+  return <iframe title="Google Search suggestions" sandbox="allow-popups allow-popups-to-escape-sandbox" srcDoc={`<base target="_blank">${html}`} className="mt-2 h-14 w-full rounded border-0 bg-transparent" />;
+}
+
+export function Chat({ mode, tasks, initialSession, initialTurns, voice = false, webAvailable = false }: { mode: 'assistant' | 'tutor'; tasks: { id: string; label: string }[]; initialSession?: string | null; initialTurns?: ChatTurn[]; voice?: boolean; webAvailable?: boolean }) {
+  const [turns, setTurns] = useState<ChatTurn[]>(initialTurns ?? []);
   const [task, setTask] = useState(tasks[0].id);
   const [lang, setLang] = useState<'en' | 'te' | 'hi'>('en');
   const [q, setQ] = useState('');
@@ -218,6 +226,8 @@ export function Chat({ mode, tasks, initialSession, initialTurns, voice = false 
   const [err, setErr] = useState<string | null>(null);
   const [listening, setListening] = useState(false);
   const [rate, setRate] = useState(1);
+  const [google, setGoogle] = useState(true);
+  const [searching, setSearching] = useState<'auto' | 'on' | null>(null);
   const [pending, start] = useTransition();
   const audio = useRef<HTMLAudioElement | null>(null);
   const stopSpeaking = () => { window.speechSynthesis?.cancel(); audio.current?.pause(); };
@@ -233,16 +243,19 @@ export function Chat({ mode, tasks, initialSession, initialTurns, voice = false 
     if (v) u.voice = v;
     window.speechSynthesis.speak(u);
   };
-  const send = (text: string) => start(async () => {
+  const studyTask = ['answer', 'explain', 'tutor_explain'].includes(task);
+  const send = (text: string, web: 'auto' | 'on' | 'off' = webAvailable && google && studyTask ? 'auto' : 'off') => start(async () => {
     setErr(null);
     stopSpeaking(); // barge-in
-    const r = await act.readerAsk({ task: task as never, question: text, lang, bookId: null, sessionId });
+    setSearching(web === 'off' ? null : web);
+    const r = await act.readerAsk({ task: task as never, question: text, lang, bookId: null, sessionId, web });
+    setSearching(null);
     if (r.error || !r.data) { setErr(r.error ?? 'No answer'); return; }
-    const d = r.data as { answer: string; sources: { label: string; bookId: string | null; page: number | null }[]; sessionId: string; mode: string };
+    const d = r.data as { answer: string; sources: ChatTurn['sources']; sessionId: string; mode: string; web: WebPart | null; webNote: string | null };
     setSessionId(d.sessionId);
-    setTurns((t) => [...t, { role: 'user', text, sources: [] }, { role: 'assistant', text: d.answer, sources: d.sources }]);
+    setTurns((t) => [...t, { role: 'user', text, sources: [] }, { role: 'assistant', text: d.answer, sources: d.sources, web: d.web, webNote: d.webNote, question: text }]);
     setQ('');
-    if (voice) void speak(d.answer);
+    if (voice) void speak(d.web ? `${d.answer}\n${d.web.text}` : d.answer);
   });
   const listen = () => {
     const W = window as Win;
@@ -257,31 +270,43 @@ export function Chat({ mode, tasks, initialSession, initialTurns, voice = false 
   };
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <select aria-label="Mode" className="input w-auto" value={task} onChange={(e) => setTask(e.target.value)}>{tasks.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</select>
         <select aria-label="Language" className="input w-auto" value={lang} onChange={(e) => setLang(e.target.value as 'en')}><option value="en">English</option><option value="te">తెలుగు</option><option value="hi">हिंदी</option></select>
+        {webAvailable && <label className="flex items-center gap-1.5 rounded-full border border-line px-3 py-1 text-xs" title="When your books don't answer a study question, search Google (safe, education sites preferred)"><input type="checkbox" checked={google} onChange={(e) => setGoogle(e.target.checked)} data-testid="google-toggle" className="accent-maroon" />🔍 Google</label>}
         {voice && <label className="flex items-center gap-1 text-xs">Speed <input type="range" min={0.7} max={1.4} step={0.1} value={rate} onChange={(e) => setRate(Number(e.target.value))} /></label>}
       </div>
       <ul className="space-y-2">
         {turns.map((t, i) => (
-          <li key={i} className={`rounded-xl p-3 text-sm ${t.role === 'user' ? 'ml-8 bg-navy text-white dark:bg-gold dark:text-navy-950' : 'card mr-4'}`}>
+          <li key={i} data-testid={t.role === 'assistant' ? 'assistant-turn' : undefined} className={`rounded-xl p-3 text-sm ${t.role === 'user' ? 'ml-8 bg-navy text-white dark:bg-gold dark:text-navy-950' : 'card mr-4'}`}>
+            {t.role === 'assistant' && webAvailable && <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted">From BJC Open Book</p>}
             <p className="whitespace-pre-line">{t.text}</p>
             {t.sources.length > 0 && <p className="mt-2 text-[11px] opacity-80">Sources: {t.sources.map((s, n) => s.bookId ? <Link key={n} className="underline" href={`/app/openbook/book/${s.bookId}?page=${s.page ?? 1}`}>{s.label}{n < t.sources.length - 1 ? '; ' : ''}</Link> : <span key={n}>{s.label}</span>)}</p>}
-            {voice && t.role === 'assistant' && <button onClick={() => speak(t.text)} className="mt-1 text-[11px] underline">Play again</button>}
+            {t.web && (
+              <div className="mt-3 border-t border-line pt-2" data-testid="web-answer">
+                <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted">From the web (Google)</p>
+                <p className="whitespace-pre-line">{t.web.text}</p>
+                {t.web.sources.length > 0 && <ol className="mt-2 list-decimal space-y-0.5 pl-5 text-[11px]" data-testid="web-sources">{t.web.sources.map((s, n) => <li key={n}><a href={s.url} target="_blank" rel="noopener noreferrer nofollow" className="underline">{s.title}</a></li>)}</ol>}
+                {t.web.suggestionsHtml && <SearchSuggestions html={t.web.suggestionsHtml} />}
+              </div>
+            )}
+            {t.webNote && <p className="mt-2 text-[11px] text-muted" data-testid="web-note">🔍 {t.webNote}</p>}
+            {t.role === 'assistant' && webAvailable && !t.web && t.question && <button type="button" disabled={pending} onClick={() => send(t.question!, 'on')} className="mt-1 text-[11px] font-semibold underline">🔍 Search Google</button>}
+            {voice && t.role === 'assistant' && <button onClick={() => speak(t.text)} className="ml-2 mt-1 text-[11px] underline">Play again</button>}
           </li>
         ))}
       </ul>
+      {pending && <p role="status" className="text-xs text-muted">{searching === 'on' ? 'Searching Google…' : searching === 'auto' ? 'Checking your books, then Google if needed…' : 'Thinking…'}</p>}
       {err && <p role="alert" className="text-sm text-red-700">{err}</p>}
       <form onSubmit={(e) => { e.preventDefault(); if (q.trim()) send(q.trim()); }} className="flex gap-2">
         <input className="input flex-1" value={q} onChange={(e) => setQ(e.target.value)} placeholder={mode === 'tutor' ? 'Ask or answer…' : 'Ask about any concept, chapter or passage'} />
         {voice && <button type="button" onClick={listening ? stopSpeaking : listen} className="btn-outline px-3" aria-label="Speak">{listening ? '…' : '🎤'}</button>}
         <button disabled={pending || !q.trim()} className="btn-primary px-4 disabled:opacity-50">{pending ? '…' : 'Send'}</button>
       </form>
-      {sessionId && <p className="text-[11px] text-muted">Saved to your history (you can delete it there).</p>}
+      {sessionId && <p className="text-[11px] text-muted">Saved to your history (you can delete it there).{webAvailable ? ' Web answers come from Google Search; links open in a new tab.' : ''}</p>}
     </div>
   );
 }
-
 /** Camera / photo → OCR → editable text with confidence → solve, similar, save, flashcard, community, doubt. */
 export function Scanner({ exams, defaultExam, lang = 'en' }: { exams: ExamOpt[]; defaultExam: string; lang?: ObLang }) {
   const [examId, setExamId] = useState(defaultExam);
