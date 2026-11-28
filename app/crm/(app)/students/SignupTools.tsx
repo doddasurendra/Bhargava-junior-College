@@ -3,7 +3,7 @@ import * as X from '@/app/crm/signup-actions';
 import { ActionForm, Submit } from '@/components/crm/forms';
 import { QuickForm } from '@/components/crm/QuickForm';
 import { Empty, Panel, programShort } from '@/components/crm/ui';
-import { signupQueue, testSignupsPreview, testStudentIds } from '@/lib/app/pendingAdmin';
+import { lastTestCleanup, signupQueue, testSignupsPreview, testStudentIds } from '@/lib/app/pendingAdmin';
 import { getAppStore } from '@/lib/app/service';
 import { recentImports } from '@/lib/app/studentImport';
 import type { Staff } from '@/lib/crm/types';
@@ -167,7 +167,7 @@ async function ImportReports() {
 }
 
 async function DeleteTest({ user }: { user: Staff }) {
-  const pv = await testSignupsPreview(user);
+  const [pv, last] = await Promise.all([testSignupsPreview(user), lastTestCleanup()]);
   const total = pv.signups + pv.accounts;
   return (
     <div className="mt-4 rounded-xl border border-red-200 p-3 text-sm dark:border-red-400/30">
@@ -177,6 +177,7 @@ async function DeleteTest({ user }: { user: Staff }) {
       {total > 0 ? (
         <QuickForm action={X.deleteTestAction} submit={`Delete ${total} test record(s)`} cols={1} fields={[{ name: 'count', type: 'hidden', value: String(total) }, { name: 'confirm', label: 'Type DELETE to confirm', type: 'text', required: true }]} />
       ) : <p className="mt-1 text-xs text-muted">Nothing is marked as test.</p>}
+      {last && <p className="mt-2 text-xs" data-testid="last-cleanup">Last clean-up: {formatDateTime(last.at)} by {last.by}: {last.signups} sign-up(s) and {last.accounts} account(s) deleted.</p>}
     </div>
   );
 }

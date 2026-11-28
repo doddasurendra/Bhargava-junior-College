@@ -266,3 +266,11 @@ export async function verificationNotice(studentId: string) {
   const p = (await pendingSignups.list(st())).find((x) => x.data.linkedStudentId === studentId && (x.data.decidedAt ?? '') >= since);
   return p ? p.data.messages[p.data.messages.length - 1] ?? null : null;
 }
+/** The latest "delete test sign-ups" run (from the audit log), shown after the form is gone. */
+export async function lastTestCleanup() {
+  const rows = (await studentAuthAudit.list(st())).filter((r) => r.data.action === 'office_delete_test');
+  if (!rows.length) return null;
+  const at = rows.map((r) => r.data.at).sort().pop()!;
+  const run = rows.filter((r) => Math.abs(Date.parse(r.data.at) - Date.parse(at)) < 10 * 60_000);
+  return { at, by: run[0]?.data.actor ?? '', signups: run.filter((r) => r.data.outcome.startsWith('signup:')).length, accounts: run.filter((r) => r.data.outcome.startsWith('account:')).length };
+}

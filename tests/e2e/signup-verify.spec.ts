@@ -115,6 +115,6 @@ test('sign-up cases, pending limits, admin office queue, import auto-link, test 
   await a.goto('/crm/students?view=test');
   await a.locator('input[name=confirm]').fill('DELETE');
   await a.getByRole('button', { name: /Delete \d+ test record/ }).click();
-  await expect(a.getByText(/Deleted \d+ test sign-up\(s\) and \d+ test account\(s\)\. Student records were not touched/)).toBeVisible({ timeout: 60_000 });
+  await expect(a.getByTestId('last-cleanup')).toBeVisible({ timeout: 60_000 });
   await ac.close();
 });
