@@ -131,7 +131,7 @@ export async function ask(i: AskInput): Promise<{ answer: string; sources: Sourc
         if (r.answer) web = { text: r.answer.text, sources: r.answer.sources, suggestionsHtml: r.answer.suggestionsHtml };
         else webNote = r.withheld?.startsWith('blocked') ? 'The web results came from sites that are not allowed for students, so they are not shown.' : 'Google did not find a reliable source for this.';
       } catch (e) {
-        webNote = e instanceof OpenBookError ? e.message : 'Google search is not available right now. Please try again later.';
+        webNote = e instanceof OpenBookError ? e.message : /\b429\b|RESOURCE_EXHAUSTED|quota/i.test((e as Error).message) ? 'Google search has reached the college''s limit for now. Please try again later; your Open Book answer is above.' : 'Google search is not available right now. Please try again later.';
         if (!(e instanceof OpenBookError)) console.error('[openbook] web search failed', (e as Error).message);
       }
     }

@@ -92,13 +92,7 @@ test('chat panel: scrolling conversation, fixed input, "New message" when scroll
   expect(await scroller.evaluate((el) => el.scrollTop)).toBeLessThan(40); // did not jump
   await btn.click();
   await expect(btn).toHaveCount(0);
-  await expect.poll(() => scroller.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight)).toBeLessThan(60);});
-  await scroller.evaluate(async () => { /* the next answer arrives while the reader is at the top */ });
-  await input.fill('What is the address?');
-  await input.press('Enter');
-  await expect(p.locator('[aria-label="Assistant is typing"]')).toHaveCount(0, { timeout: 60_000 });
-  await scroller.evaluate((el) => { el.scrollTop = 0; el.dispatchEvent(new Event('scroll')); });
-  await p.getByRole('button', { name: /Tell me about the hostel/ }).count(); // no-op: keeps the page busy for a tick
+  await expect.poll(() => scroller.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight)).toBeLessThan(60);
 });
 
 test('student assistant: Open Book first, then Google with numbered web sources; unsafe query not searched; no browser call to Google', async ({ browser }) => {
@@ -127,13 +121,24 @@ test('student assistant: Open Book first, then Google with numbered web sources;
   console.log('web sources:', (await links.allInnerTexts()).join(' | '));
   await p.screenshot({ path: path.join(SHOTS, 'student-assistant-google-sources.png'), fullPage: true });
 
-  // piracy request: no Google search
+  // the browser never talked to Google's API (the key stays on the server)
+  expect([...hosts].filter((h) => /googleapis\.com|generativelanguage/.test(h))).toEqual([]);
+  await ctx.close();
+});
+
+test('student assistant: a piracy request is never searched on Google; the browser never calls Google', async ({ browser }) => {
+  test.skip(!qa, 'needs the QA student');
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const p = await ctx.newPage();
+  const hosts = new Set<string>();
+  p.on('request', (r) => hosts.add(new URL(r.url()).host));
+  await studentIdLogin(p, qa.collegeId, qaStudentPassword(qa.otpCode));
+  await p.goto('/app/openbook/assistant');
   await p.getByPlaceholder(/Ask about any concept/).fill('free pdf download of HC Verma concepts of physics');
   await p.getByRole('button', { name: 'Send' }).click();
   const t2 = p.getByTestId('assistant-turn').last();
   await expect(t2.getByTestId('web-note')).toContainText(/not available for this kind of question/, { timeout: 120_000 });
   await expect(t2.getByTestId('web-answer')).toHaveCount(0);
-  // the browser never talked to Google's API (the key stays on the server)
   expect([...hosts].filter((h) => /googleapis\.com|generativelanguage/.test(h))).toEqual([]);
   await ctx.close();
 });
