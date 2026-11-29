@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Chat } from '@/components/openbook/client';
-import { getSession, sessionsOf } from '@/lib/openbook/assistant';
+import { getSession, sessionsOf, studyAiAvailable } from '@/lib/openbook/assistant';
 import { aiConfigured } from '@/lib/openbook/llm';
 import { googleSearchConfigured } from '@/lib/ai/googleSearch';
 import { settings as obSettings } from '@/lib/openbook/core';
@@ -26,7 +26,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: { 
   return (
     <div className="space-y-4">
       <H1 sub={pg.sub}>{pg.title}</H1>
-      {!aiConfigured() && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-400/10 dark:text-amber-200">AI answers are not switched on yet. Until then you get the most relevant passages from the library, with their pages.</p>}
+      {!studyAiAvailable() && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-400/10 dark:text-amber-200">AI answers are not switched on yet. Until then you get the most relevant passages from the library, with their pages.</p>}
       <p className="text-xs text-muted">For flashcards use <Link className="underline" href="/app/openbook/flashcards">Flashcards</Link>; to explain a passage, select it in the <Link className="underline" href="/app/openbook/library">reader</Link>.</p>
       <Chat key={open?.id ?? 'new'} mode="assistant" tasks={TASKS} initialSession={open?.id ?? null} initialTurns={open?.turns ?? []} webAvailable={webOn} />
       {history.length > 0 && <section className="card p-3 text-sm"><p className="mb-1 font-semibold text-heading">Earlier conversations</p><ul className="space-y-1">{history.slice(0, 20).map((h) => <li key={h.id} className="flex justify-between gap-2"><Link href={`/app/openbook/assistant?s=${h.id}`} className="truncate underline">{h.title}</Link><DeleteSession id={h.id} /></li>)}</ul></section>}

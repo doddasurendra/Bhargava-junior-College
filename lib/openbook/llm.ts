@@ -34,12 +34,14 @@ export interface JsonCall<T> {
   maxTokens?: number;
   /** 'openai': use OpenAI (OPENAI_API_KEY) for this call when configured; otherwise Claude as usual. */
   provider?: 'openai' | 'gemini';
+  /** which Gemini key (provider 'gemini'): 'study' = GEMINI_API_KEY for the AI Study Assistant */
+  geminiKey?: 'default' | 'study';
 }
 
 export async function callJson<T>(c: JsonCall<T>): Promise<{ data: T; model: string; usage: { input: number; output: number } }> {
   const s = await settings();
   if (c.provider === 'openai' && openaiConfigured() && s.aiEnabled) return callOpenAi(c);
-  if (c.provider === 'gemini' && geminiConfigured() && s.aiEnabled) return callGemini(c);
+  if (c.provider === 'gemini' && geminiConfigured(c.geminiKey) && s.aiEnabled) return callGemini(c);
   if (!aiConfigured() || !s.aiEnabled) throw new AiNotConfigured();
   const content: Anthropic.ContentBlockParam[] = c.parts.map((p) =>
     p.kind === 'text'
@@ -131,6 +133,7 @@ async function callGemini<T>(c: JsonCall<T>) {
       turns: [{ role: 'user', text: c.parts.map((p) => (p.kind === 'text' ? p.text : '')).join('\n\n') }],
       maxTokens: c.maxTokens ?? 16000,
       json: true,
+      key: c.geminiKey,
       thinking: c.effort === 'high' ? 'MEDIUM' : c.effort === 'low' ? 'MINIMAL' : 'LOW',
     });
   } catch (e) {

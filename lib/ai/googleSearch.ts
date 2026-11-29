@@ -12,7 +12,7 @@ import { geminiConfigured, geminiGenerate, type Grounding } from './gemini';
  * told to prefer education / official sites; if any source is on the block list, the whole web answer is withheld
  * (Google's terms forbid editing grounded results, so we never drop single sources from an answer).
  */
-export const googleSearchConfigured = geminiConfigured;
+export const googleSearchConfigured = () => geminiConfigured('study');
 
 const LANG_NAME = { en: 'English', te: 'Telugu', hi: 'Hindi' } as const;
 
@@ -54,6 +54,7 @@ export async function webStudyAnswer(question: string, lang: 'en' | 'te' | 'hi',
 - Reply in ${LANG_NAME[lang]}.`,
     turns: [{ role: 'user', text: question.slice(0, 1000) }],
     googleSearch: true,
+    key: 'study',
     thinking: 'LOW',
     maxTokens: 2000,
   });

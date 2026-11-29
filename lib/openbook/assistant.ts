@@ -5,6 +5,9 @@ import { screenText } from '../studentLife/wellbeing';
 import { obBookPages, obBooks, obMockAttempts, obSessions } from './collections';
 import { need, OpenBookError, settings, store, useQuota } from './core';
 import { auditWebSearch, googleSearchConfigured, unsafeQuery, webStudyAnswer } from '../ai/googleSearch';
+import { geminiConfigured } from '../ai/gemini';
+/** The AI Study Assistant can answer when Gemini (GEMINI_API_KEY) or the Claude provider is configured. */
+export const studyAiAvailable = () => geminiConfigured('study') || aiConfigured();
 import { aiConfigured, callJson, S } from './llm';
 import { tokens } from './text';
 
@@ -101,7 +104,7 @@ export async function ask(i: AskInput): Promise<{ answer: string; sources: Sourc
       sources: top.map((p) => ({ label: `${p.title}, p. ${p.page}`, bookId: p.bookId, page: p.page })), found: false,
     };
   };
-  if (!aiConfigured()) {
+  if (!studyAiAvailable()) {
     if (!webEligible && (i.task === 'translate' || i.task === 'simplify' || i.task === 'mindmap' || i.task.startsWith('tutor'))) throw new (await import('./llm')).AiNotConfigured();
     const e = extract();
     ({ answer, sources, found } = e); mode = 'extract';
@@ -149,6 +152,8 @@ Use ONLY the numbered source passages below for facts. If they do not contain th
 Reply in ${LANG_NAME[i.lang]} (keep formulas and symbols). Plain text. Age-appropriate. Never write a student's graded homework or exam answers for them; teach instead. If the student mentions self-harm, abuse or feeling unsafe, tell them kindly to speak to the college counsellor or a trusted adult now.`,
     parts: [{ kind: 'text', text: `${passages.length ? passages.map((p, n) => `[${n + 1}] ${p.title}, page ${p.page}:\n${p.text.slice(0, 4000)}`).join('\n\n') : '(no passages found)'}\n\n${history.length ? `Conversation so far:\n${history.map((t) => `${t.role === 'user' ? 'Student' : 'Tutor'}: ${t.text.slice(0, 600)}`).join('\n')}\n\n` : ''}${i.selection ? `Selected passage:\n"""${i.selection.slice(0, 6000)}"""\n\n` : ''}Student: ${i.question || '(see the selected passage)'}` }],
     jsonSchema: ansSchema, validate: ansValidate, effort: i.task.startsWith('tutor') ? 'low' : 'medium', maxTokens: 8000,
+    // AI Study Assistant answers with Gemini (GEMINI_API_KEY); Claude only if no Gemini key is set
+    ...(geminiConfigured('study') ? { provider: 'gemini' as const, geminiKey: 'study' as const } : {}),
   });
   let pathNote = '';
   const weakPoints = r.data.weakPoints ?? [];

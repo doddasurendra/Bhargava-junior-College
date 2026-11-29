@@ -5,8 +5,10 @@ import 'server-only';
  * (GEMINI_API_KEY also accepted); it stays on the server and is never logged. Model: GEMINI_MODEL, else
  * gemini-3.8-flash (stable Flash), falling back to gemini-3.5-flash-lite.
  */
-const key = () => process.env.GOOGLE_AI_STUDIO_API_KEY || process.env.GEMINI_API_KEY || '';
-export const geminiConfigured = () => !!key() && process.env.ASSISTANT_DISABLED !== '1';
+/** 'study' = the AI Study Assistant (Open Book assistant + tutor): GEMINI_API_KEY first. Everything else: GOOGLE_AI_STUDIO_API_KEY first. */
+export type GeminiKey = 'default' | 'study';
+const key = (which: GeminiKey = 'default') => (which === 'study' ? process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_STUDIO_API_KEY : process.env.GOOGLE_AI_STUDIO_API_KEY || process.env.GEMINI_API_KEY) || '';
+export const geminiConfigured = (which: GeminiKey = 'default') => !!key(which) && process.env.ASSISTANT_DISABLED !== '1';
 
 export class GeminiError extends Error {
   constructor(message: string, readonly status: number | null) {
@@ -21,7 +23,7 @@ export interface GeminiTurn { role: 'user' | 'model'; text: string }
 
 export interface Grounding { chunks: { uri: string; title: string }[]; queries: string[]; suggestionsHtml: string | null }
 
-export async function geminiGenerate(c: { system: string; turns: GeminiTurn[]; maxTokens?: number; json?: boolean; thinking?: 'MINIMAL' | 'LOW' | 'MEDIUM'; googleSearch?: boolean }) {
+export async function geminiGenerate(c: { system: string; turns: GeminiTurn[]; maxTokens?: number; json?: boolean; thinking?: 'MINIMAL' | 'LOW' | 'MEDIUM'; googleSearch?: boolean; key?: GeminiKey }) {
   const body = {
     systemInstruction: { parts: [{ text: c.system }] },
     contents: c.turns.map((t) => ({ role: t.role, parts: [{ text: t.text }] })),
@@ -35,7 +37,7 @@ export async function geminiGenerate(c: { system: string; turns: GeminiTurn[]; m
     try {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
         method: 'POST',
-        headers: { 'x-goog-api-key': key(), 'Content-Type': 'application/json' },
+        headers: { 'x-goog-api-key': key(c.key), 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(c.json ? 100_000 : c.googleSearch ? 45_000 : 25_000),
       });
