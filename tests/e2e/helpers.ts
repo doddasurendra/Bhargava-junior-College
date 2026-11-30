@@ -35,10 +35,14 @@ export async function staffLogin(page: Page, s: Pick<QaStaff, 'email' | 'passwor
 export const qaStudentPassword = (otpCode: string) => `Qa-Student-${otpCode}-x`;
 
 /** Students sign in with College ID (registration number) + password only. */
-export async function studentIdLogin(page: Page, collegeId: string, password: string) {
+export async function studentIdLogin(page: Page, collegeId: string, password: string, name?: string) {
   await page.goto('/app/login');
   const f = page.locator('form').filter({ has: page.locator('input[name=collegeId]') });
   await f.locator('input[name=collegeId]').fill(collegeId);
+  // Register Number + Name + Password: the QA student's name comes from .data/qa-family.json
+  const famFile = path.join(process.cwd(), '.data', 'qa-family.json');
+  const fam = existsSync(famFile) ? JSON.parse(readFileSync(famFile, 'utf8')) : null;
+  await f.locator('input[name=name]').fill(name ?? (fam?.collegeId === collegeId ? fam.studentName : ''));
   await f.locator('input[name=password]').fill(password);
   await f.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL((u) => !u.pathname.startsWith('/app/login'), { timeout: 60_000 });

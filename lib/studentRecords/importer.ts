@@ -118,6 +118,7 @@ export async function planImport(fileName: string, bytes: Buffer, o: { isTest: b
   // ---- existing records (upsert by Student ID)
   const existing = new Map((await listStudents()).map((s) => [s.collegeId!, s]));
   const deleted = new Map((await listStudents({ deleted: true })).map((s) => [s.collegeId!, s]));
+  const testIds = new Set((await studentFlags.list(getRecordStore())).filter((f) => f.data.isTest).map((f) => f.data.studentId));
   const dbApp = new Map([...existing.values()].filter((s) => s.applicationNo).map((s) => [s.applicationNo!.toUpperCase(), s.collegeId!]));
   for (const [cid, x] of profiles) {
     const problems: string[] = [];
@@ -128,6 +129,10 @@ export async function planImport(fileName: string, bytes: Buffer, o: { isTest: b
     const app = String(x.p.student?.applicationNo ?? '').toUpperCase();
     if (app && dbApp.has(app) && dbApp.get(app) !== cid) problems.push(`Application Number ${app} already belongs to ${dbApp.get(app)} in the college records.`);
     if (deleted.has(cid)) problems.push('This Student ID is in the Recycle Bin. Restore it first.');
+    // test data never overwrites a real record, and real data never silently takes over a test record
+    const ex = existing.get(cid);
+    if (ex && plan.isTest && !ex.isTest && !testIds.has(ex.id)) problems.push(`Student ID ${cid} belongs to a real student (${ex.fullName}). Test data is never written over real records.`);
+    if (ex && !plan.isTest && (ex.isTest || testIds.has(ex.id))) problems.push(`Student ID ${cid} is a Test record. Delete it (Recycle Bin) before importing real data with this ID.`);
     const g = x.p.guardian ?? {}, fa = x.p.father ?? {};
     if (!existing.has(cid) && !PHONE_RE.test(normPhone(g.mobile || fa.mobile))) problems.push('A guardian or father mobile number is needed to create the student.');
     for (const m of problems) err('Student Profile', x.rows['Student Profile'] ?? 0, cid, m);

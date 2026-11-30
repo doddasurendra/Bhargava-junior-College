@@ -9,6 +9,7 @@ import { pendingAllowed } from '@/lib/app/pendingAccess';
 import { st as sText } from '@/lib/app/signupText';
 import { getLang } from '@/lib/i18n-server';
 import { hasConsent, requireAppUser } from '@/lib/app/service';
+import { mustChangePassword } from '@/lib/app/studentAccount';
 import { logoutAction, switchProfileAction } from '../actions';
 import { AppNav } from './AppNav';
 import { LiveRefresh } from '@/components/LiveRefresh';
@@ -21,6 +22,8 @@ export default async function AppShell({ children }: { children: ReactNode }) {
   // DPDP Act 2023: notice and consent before showing any personal records (§9A.4)
   if (!(await hasConsent(u.phone))) redirect('/app/consent');
   const p = u.active;
+  // a temporary password from the admin office must be replaced before anything else (STUDENT RECORDS §5)
+  if (p?.kind === 'student' && !p.pending && p.collegeId && !(headers().get('x-bjc-path') ?? '').startsWith('/app/change-password') && (await mustChangePassword(p.collegeId))) redirect('/app/change-password');
   const pending = p?.kind === 'student' && !!p.pending;
   // server-side gate: a pending sign-up never renders batch-specific or private pages
   const blocked = pending && !pendingAllowed(headers().get('x-bjc-path'));
