@@ -144,10 +144,11 @@ export async function importAction(_: ImportState, fd: FormData): Promise<Import
     if (!(file instanceof File) || !file.size) return { error: 'Choose the Excel file (.xlsx).' };
     if (file.size > 5 * 1024 * 1024) return { error: 'The file is larger than 5 MB.' };
     const sample = /Bhargava_50_Students_Complete/i.test(file.name);
-    const isTest = sample || s(fd, 'isTest') === '1';
+    // the sample workbook imports as normal records marked sample data (its phone numbers are never messaged)
+    const isTest = s(fd, 'isTest') === '1';
     const plan = await planImport(file.name, Buffer.from(await file.arrayBuffer()), { isTest });
     const slim = { ...plan, students: plan.students.map((x) => ({ collegeId: x.collegeId, name: x.name, action: x.action, problems: x.problems })), payments: undefined, documents: undefined, attendance: undefined, results: undefined } as unknown as ImportState['plan'];
-    if (s(fd, 'mode') !== 'commit') return { ok: true, message: `Preview ready${sample ? ' (sample file: imported as Test data)' : ''}. Nothing has been saved yet.`, plan: slim };
+    if (s(fd, 'mode') !== 'commit') return { ok: true, message: `Preview ready${sample ? ' (sample workbook: its phone numbers will never be messaged)' : ''}. Nothing has been saved yet.`, plan: slim };
     const result = await commitImport(u, plan);
     await R.logAccess(u, null, `import:${file.name}`);
     revalidatePath('/crm/students');

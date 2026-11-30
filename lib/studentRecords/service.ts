@@ -27,6 +27,8 @@ function ok<T>(r: { data: T; error: { message: string; code?: string } | null })
   if (r.error) throw new RecordsError(r.error.message);
   return r.data;
 }
+/** Students from the sample workbook: normal records, but their (sample) phone numbers are never messaged. */
+export const isSampleData = (s: { profile: Profile }) => !!(s.profile as Record<string, Record<string, unknown>>).meta?.sampleData;
 export const recordsAvailable = () => usingSupabase() && !!process.env.SUPABASE_URL && !!process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 // ---------------------------------------------------------------- the student row
@@ -454,7 +456,7 @@ async function alertAbsent(ids: string[], date: string, studs: StudentRec[]): Pr
   const out: string[] = [];
   for (const id of ids) {
     const s = studs.find((x) => x.id === id)!;
-    if (s.isTest) { out.push(id); continue; } // test records: marked as alerted, never messaged
+    if (s.isTest || isSampleData(s)) { out.push(id); continue; } // test / sample-workbook records: alert shown in the app, never messaged
     const gs = ok(await sb().from('student_guardians').select('phone').eq('student_id', id)) as Row[];
     for (const g of gs) await sendTemplate({ template: 'absence_alert', to: g.phone, params: [s.fullName.split(' ')[0], date, String(s.profile.class?.section ?? s.program), college.phones[0].display], dedupeKey: `sr-absent:${id}:${date}:${g.phone}` }).catch((e: Error) => console.error('[records] absence alert failed', e.message));
     out.push(id);

@@ -71,7 +71,7 @@ export async function studentFeeReminders(today = todayIST()) {
   const [students, pays, settings] = await Promise.all([R.listStudents(), R.allPayments(), R.feeSettings()]);
   let sent = 0, studentsDue = 0;
   for (const s of students) {
-    if (s.isTest || s.approval !== 'approved') continue; // test records are never messaged
+    if (s.isTest || R.isSampleData(s) || s.approval !== 'approved') continue; // test and sample-workbook records are never messaged
     const f = feeSummary(withAutoFields(R.effectiveProfile(s)), pays.filter((p) => p.studentId === s.id || p.leadId === s.leadId), settings.termDates, today);
     if (f.pending <= 0 || !f.nextDue || f.nextDue > addDays(today, 3)) continue;
     studentsDue++;

@@ -256,6 +256,7 @@ export async function commitImport(u: Staff, plan: ImportPlan, onProgress: (m: s
     } else updated++;
     // the whole profile in one write (+ history), mirrored base columns
     const profile: Profile = { ...rec.profile };
+    if (/Bhargava_50_Students_Complete/i.test(plan.fileName)) profile.meta = { ...(profile.meta ?? {}), sampleData: 'yes', source: plan.fileName.slice(0, 120) };
     const changes: { section: string; field: string; old: unknown; new: unknown }[] = [];
     for (const [sec, vals] of Object.entries(s.sections)) {
       const next = { ...(profile[sec] ?? {}) };
