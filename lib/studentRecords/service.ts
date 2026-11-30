@@ -301,6 +301,12 @@ export async function createStudent(u: Staff, sections: Record<string, Record<st
   const stu = sections.student ?? {};
   const errs = validateSection('student', stu, todayIST());
   if (Object.keys(errs).length) throw new RecordsError(Object.values(errs)[0]);
+  // every section is checked before anything is written, so a bad field never leaves a half-created student
+  if (!o.baseOnly) for (const [sec, vals] of Object.entries(sections)) {
+    if (!SECTION[sec]) continue;
+    const e = validateSection(sec, vals, todayIST());
+    if (Object.keys(e).length) throw new RecordsError(`${SECTION[sec].label}: ${Object.values(e)[0]}`);
+  }
   const cid = normCid(String(stu.collegeId));
   if (await getStudentRec(cid, true)) throw new RecordsError(`Student ID ${cid} already exists.`);
   if (stu.applicationNo) {

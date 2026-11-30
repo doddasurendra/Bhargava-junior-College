@@ -103,6 +103,49 @@ test('3. soft delete → Recycle Bin → restore', async ({ browser }) => {
   record('delete-restore', true, `${id} deleted (404 while in the bin) and restored`);
 });
 
+test('3b. add a student by hand (tabbed form), then delete permanently (Super Admin)', async ({ browser }) => {
+  const p = await as(browser, 'admin_office');
+  await p.goto('/crm/students/new');
+  const id = await p.locator('input[name="student.collegeId"]').inputValue();
+  expect(id).toMatch(/^BJC-2027-JEE-\d{4}$/);
+  const fill = async (tab: string, values: Record<string, string>) => {
+    await p.getByRole('tab', { name: tab }).click();
+    for (const [k, v] of Object.entries(values)) {
+      const el = p.locator(`[name="${k}"]`);
+      if ((await el.evaluate((n) => n.tagName)) === 'SELECT') await el.selectOption(v); else await el.fill(v);
+    }
+  };
+  // a bad mobile number is refused with a message and nothing is created
+  await fill('Student details', { 'student.applicationNo': `QA-${id.slice(-4)}`, 'student.name': 'QA Manual Entry', 'student.gender': 'Female', 'student.dob': '2010-08-14', 'student.mobile': '12345' });
+  await p.getByRole('button', { name: 'Save student' }).click();
+  await expect(p.getByText('Enter a 10-digit Indian mobile number.')).toBeVisible({ timeout: 30_000 });
+  await fill('Student details', { 'student.mobile': '9000077001' });
+  await fill('Parents & guardian', { 'father.name': 'QA Father', 'father.mobile': '9000077002', 'mother.name': 'QA Mother', 'guardian.name': 'QA Father', 'guardian.relationship': 'Father', 'guardian.mobile': '9000077002', 'emergency.name': 'QA Father', 'emergency.number': '9000077002' });
+  await fill('Address', { 'address.village': 'LB Nagar', 'address.district': 'Rangareddy', 'address.pin': '500074' });
+  await fill('Admission & BSAT', { 'admission.admissionDate': '2026-06-02', 'admission.admissionClass': 'XI', 'admission.stream': 'MPC + IIT-JEE', 'admission.mode': 'Day Scholar', 'admission.campus': 'LB Nagar' });
+  await fill('Class allocation', { 'class.campus': 'LB Nagar', 'class.cls': 'XI', 'class.stream': 'MPC', 'class.section': 'A' });
+  await p.getByLabel('This is test data').check();
+  await p.getByRole('button', { name: 'Save student' }).click();
+  await p.waitForURL(new RegExp(`/crm/students/${id}`), { timeout: 60_000 });
+  await expect(p.getByTestId('s360-name')).toContainText('QA Manual Entry');
+  await p.goto(`/crm/students/${id}?tab=personal`);
+  await expect(p.locator('[data-field="father.name"]')).toHaveText('QA Father');
+  // soft delete, then the Super Admin deletes permanently with the second confirmation
+  await p.goto(`/crm/students/${id}`);
+  await p.getByLabel('Type the Student ID').fill(id);
+  await p.getByRole('button', { name: 'Move to Recycle Bin' }).click();
+  await p.waitForURL(/\/crm\/students\/bin/);
+  const sa = await as(browser, 'super_admin');
+  await sa.goto('/crm/students/bin');
+  const row = sa.getByTestId('bin-table').locator('tr', { hasText: id });
+  await row.getByText('Delete permanently…').click();
+  await row.locator('input[name=typed]').fill(id);
+  await row.locator('input[name=confirm]').fill('DELETE FOREVER');
+  await row.getByRole('button', { name: 'Delete permanently' }).click();
+  await expect.poll(async () => { await sa.reload(); return sa.locator('body').innerText(); }, { timeout: 30_000 }).not.toContain(id);
+  record('manual-add-purge', true, `${id} added through the tabbed form (bad mobile refused first), shown on Student 360°, moved to the bin and deleted permanently by the Super Admin`);
+});
+
 test('4. payment: summary updates, receipt PDF, deletion needs Accounts approval', async ({ browser }) => {
   const p = await as(browser, 'accounts');
   await p.goto(`/crm/students/${YASH}?tab=fees`);

@@ -14,7 +14,8 @@ export function fmtValue(f: FieldDef | undefined, v: unknown): string {
 }
 
 /** Inputs for one section, named `${section}.${field}` (auto fields are shown read-only). */
-export function FieldInputs({ section, values = {}, lang = 'en', locked = [], suggest }: { section: string; values?: Record<string, unknown>; lang?: string; locked?: string[]; suggest?: Record<string, string> }) {
+/** noRequired: tabbed forms hide some fields, and browsers refuse to submit a hidden required field, so the server checks instead. */
+export function FieldInputs({ section, values = {}, lang = 'en', locked = [], suggest, noRequired = false }: { section: string; values?: Record<string, unknown>; lang?: string; locked?: string[]; suggest?: Record<string, string>; noRequired?: boolean }) {
   const def = SECTION[section];
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -27,15 +28,15 @@ export function FieldInputs({ section, values = {}, lang = 'en', locked = [], su
         const dis = locked.includes(f.key);
         if (f.options) {
           const opts = dv && !f.options.includes(dv) ? [dv, ...f.options] : f.options;
-          return <label key={f.key} className="block">{label}<select name={name} defaultValue={dv} disabled={dis} className="input" required={f.required}><option value="">—</option>{opts.map((o) => <option key={o} value={o}>{o}</option>)}</select></label>;
+          return <label key={f.key} className="block">{label}<select name={name} defaultValue={dv} disabled={dis} className="input" required={f.required && !noRequired}><option value="">—</option>{opts.map((o) => <option key={o} value={o}>{o}</option>)}</select></label>;
         }
         if (f.type === 'textarea') return <label key={f.key} className="block sm:col-span-2 lg:col-span-3">{label}<textarea name={name} defaultValue={dv} disabled={dis} rows={2} maxLength={1000} className="input" /></label>;
         const isDate = f.type === 'date' && (!dv || /^\d{4}-\d{2}-\d{2}$/.test(dv));
         return (
           <label key={f.key} className="block">{label}
-            <input name={name} type={isDate ? 'date' : f.type === 'date' ? 'text' : inputType(f)} defaultValue={dv || suggest?.[f.key] || ''} disabled={dis} required={f.required} className={`input ${['phone', 'pin', 'number', 'money'].includes(f.type) || f.key === 'collegeId' ? 'font-mono' : ''}`}
+            <input name={name} type={isDate ? 'date' : f.type === 'date' ? 'text' : inputType(f)} defaultValue={dv || suggest?.[f.key] || ''} disabled={dis} required={f.required && !noRequired} className={`input ${['phone', 'pin', 'number', 'money'].includes(f.type) || f.key === 'collegeId' ? 'font-mono' : ''}`}
               inputMode={['phone', 'pin', 'number', 'money', 'percent', 'year'].includes(f.type) ? 'numeric' : undefined}
-              pattern={f.type === 'phone' ? '(N/A.*|[6-9][0-9]{9})' : f.type === 'pin' ? '[0-9]{6}' : undefined}
+              pattern={noRequired ? undefined : f.type === 'phone' ? '(N/A.*|[6-9][0-9]{9})' : f.type === 'pin' ? '[0-9]{6}' : undefined}
               maxLength={200} placeholder={f.note ?? (f.type === 'phone' ? '10-digit mobile' : undefined)} />
           </label>
         );

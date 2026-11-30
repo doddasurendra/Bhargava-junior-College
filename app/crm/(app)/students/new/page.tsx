@@ -39,7 +39,7 @@ export default async function NewStudentPage() {
           <div className="space-y-4">{t.sections.map((sec) => (
             <fieldset key={sec} className="rounded-2xl border border-line bg-surface p-4">
               <legend className="px-1 text-sm font-semibold text-heading">{labelOf(SECTION[sec], lang)}</legend>
-              <FieldInputs section={sec} lang={lang} locked={sec === 'student' ? ['photo'] : []} suggest={sec === 'student' ? { collegeId: jee } : sec === 'admission' ? { academicYear: '2026-27', studentStatus: 'Active' } : sec === 'class' ? { academicYear: '2026-27' } : sec === 'address' ? { state: 'Telangana' } : undefined} />
+              <FieldInputs section={sec} lang={lang} noRequired locked={sec === 'student' ? ['photo'] : []} suggest={sec === 'student' ? { collegeId: jee } : sec === 'admission' ? { academicYear: '2026-27', studentStatus: 'Active' } : sec === 'class' ? { academicYear: '2026-27' } : sec === 'address' ? { state: 'Telangana' } : undefined} />
             </fieldset>
           ))}</div>
         ) }))} />
