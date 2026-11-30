@@ -340,11 +340,11 @@ export function PasswordLoginForm({ next }: { next?: string | null } = {}) {
       {next && <input type="hidden" name="next" value={next} />}
       <label className="block">
         <span className={lbl}>Email</span>
-        <input name="email" type="email" autoComplete="username" className="input" required />
+        {/* text, not type=email: a browser-filled Register Number must reach the server and get a clear message instead of a silent block; "section-staff" keeps Chrome's saved staff and student logins apart */}`n        <input name="email" type="text" inputMode="email" autoCapitalize="none" spellCheck={false} autoComplete="section-staff username" placeholder="name@college email" className="input" required data-testid="staff-email" />
       </label>
       <label className="block">
         <span className={lbl}>Password</span>
-        <input name="password" type="password" autoComplete="current-password" className="input" required />
+        <input name="password" type="password" autoComplete="section-staff current-password" className="input" required />
       </label>
       <Submit className="btn-primary w-full py-3">Sign in</Submit>
     </ActionForm>

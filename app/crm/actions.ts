@@ -67,6 +67,9 @@ export async function loginPasswordAction(_: ActionState, fd: FormData): Promise
   const email = str(fd, 'email');
   const password = typeof fd.get('password') === 'string' ? String(fd.get('password')) : '';
   if (!email || !password) return { error: 'Enter your email and password.' };
+  // a student Register Number (often filled in by the browser's saved student login) is not a staff email
+  if (/^\s*bjc-?\d{4}/i.test(email)) return { error: 'This is a student Register Number. Staff sign in with their college email. Students sign in at Student & Parent app → Student (/app/login).' };
+  if (!email.includes('@')) return { error: 'Enter your staff email address (with @).' };
   if (email.length > 254 || password.length > 200) return { error: 'Email or password is incorrect.' };
   const next = rememberNext(fd);
   const r = await loginWithPassword(email, password);

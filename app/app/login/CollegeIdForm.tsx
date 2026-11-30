@@ -14,7 +14,7 @@ export function CollegeIdForm() {
     <ActionForm action={collegeIdLoginAction} reset={false} className="space-y-3">
       <label className="block">
         <span className="label">Register Number</span>
-        <input name="collegeId" required autoComplete="username" autoCapitalize="characters" spellCheck={false} placeholder="BJC-2027-JEE-0001" className="input font-mono" data-testid="login-register" />
+        <input name="collegeId" required autoComplete="section-student username" autoCapitalize="characters" spellCheck={false} placeholder="BJC-2027-JEE-0001" className="input font-mono" data-testid="login-register" />
         <span className="mt-0.5 block text-[11px] text-muted">Capital letters and dashes are optional.</span>
       </label>
       <label className="block">
@@ -24,7 +24,7 @@ export function CollegeIdForm() {
       <label className="block">
         <span className="label">Password</span>
         <span className="relative block">
-          <input name="password" type={show ? 'text' : 'password'} required autoComplete="current-password" className="input pr-16" data-testid="login-password" />
+          <input name="password" type={show ? 'text' : 'password'} required autoComplete="section-student current-password" className="input pr-16" data-testid="login-password" />
           <button type="button" onClick={() => setShow((v) => !v)} className="absolute inset-y-0 right-2 my-auto h-7 rounded px-2 text-xs text-muted hover:text-heading" aria-pressed={show}>{show ? 'Hide' : 'Show'}</button>
         </span>
       </label>
