@@ -353,7 +353,16 @@ export function PasswordLoginForm({ next }: { next?: string | null } = {}) {
     check();
     const id = window.setInterval(check, 300);
     const stop = window.setTimeout(() => window.clearInterval(id), 6000);
-    return () => { window.clearInterval(id); window.clearTimeout(stop); };
+    // Chrome hides autofilled values from the page until the user interacts: check on the first click / key
+    const el = box.current;
+    const onUse = () => window.setTimeout(check, 0);
+    el?.addEventListener('pointerdown', onUse, true);
+    el?.addEventListener('focusin', onUse, true);
+    el?.addEventListener('keydown', onUse, true);
+    return () => {
+      window.clearInterval(id); window.clearTimeout(stop);
+      el?.removeEventListener('pointerdown', onUse, true); el?.removeEventListener('focusin', onUse, true); el?.removeEventListener('keydown', onUse, true);
+    };
   }, []);
   return (
     <div ref={box}>
