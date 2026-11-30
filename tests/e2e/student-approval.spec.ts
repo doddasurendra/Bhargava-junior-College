@@ -35,8 +35,8 @@ test('admission office: View / Edit / Approve / Delete buttons; approve one, the
   await expect(p.getByTestId('list-msg')).toHaveText(`${before - 1} records approved`, { timeout: 120_000 });
   await p.goto('/crm/students?approval=pending');
   await expect(p.getByTestId('pending-banner')).toHaveCount(0);
-  await p.goto('/crm/students?test=1&approval=approved');
-  await expect(p.getByTestId('students-count')).toContainText(/^50 of/);
+  await p.goto('/crm/students?approval=approved');
+  expect(Number((await p.getByTestId('students-count').innerText()).split(' ')[0])).toBeGreaterThanOrEqual(50);
   await p.screenshot({ path: path.join(SHOTS, 'approval-all-approved.png') });
   writeFileSync(path.join(process.cwd(), '.data', 'approval-results.json'), JSON.stringify({ before, approvedOne: id }, null, 2));
 });

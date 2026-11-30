@@ -47,8 +47,8 @@ test('1. import the sample workbook (preview, import, import again = update)', a
   await p.locator('input[type=file]').setInputFiles(SAMPLE);
   await p.getByRole('button', { name: '2. Import' }).click();
   await expect(p.getByTestId('import-message')).toContainText(/Imported: 0 created, 50 updated/, { timeout: 300_000 });
-  await p.goto('/crm/students?test=1');
-  await expect(p.getByTestId('students-count')).toContainText(/^50 of/);
+  await p.goto('/crm/students?q=BJC-2027-');
+  expect(Number((await p.getByTestId('students-count').innerText()).split(' ')[0])).toBeGreaterThanOrEqual(50);
   record('import', true, `preview ${JSON.stringify(plan)}; second import: 0 created, 50 updated`);
 });
 

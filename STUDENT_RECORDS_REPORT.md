@@ -64,3 +64,9 @@ Live tests: `tests/e2e/student-approval.spec.ts` (3 passed).
 | Telugu / Hindi | New screen text added to the staff dictionary (d8); 34 phrases were already translated. |
 | Student ID suggestion | Now skips the 9000+ QA series (suggests the next real number). |
 | Still not done | WhatsApp sending (needs the WhatsApp account), Realtime push, merging the older class registers / tests with the new records, the 47 test admission leads (waiting for your answer). |
+## Update 30 Nov 2026 (third round): Excel students are normal college records
+
+- The 50 workbook students are no longer Test: no Test badge, counted in Summary / dashboards / reports (live: Students list 51 real students; Summary 50 students, 110 parents/guardians, 31 hostel students). Their 67 payments, 1,200 attendance rows, 400 results and 310 document statuses changed with them.
+- Safety: these 50 carry a hidden "sample data" marker (`profile.meta.sampleData`). The phone numbers in the workbook are sample numbers, so absence alerts and fee reminders are **never sent** to them (shown in the app only). Replace them with real numbers when you have them; real records are messaged normally once WhatsApp is connected.
+- Test changes reverted to the Excel values: BJC-2027-JEE-0005 concession back to ₹10,000 (approved by Principal, 23 May 2026); the 27 Nov attendance of BJC-2027-NEET-0001 and BJC-2027-JEE-0001 back to Present 08:27–16:30; today's test attendance row removed. Two ₹1,000 test payments stay deleted (not counted).
+- The 47 admission leads are kept (as you asked).
