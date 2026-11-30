@@ -160,12 +160,12 @@ const LOCK_MS = 15 * 60_000;
  * lockout after 5 failures. A self-registered account signs in only once its email is verified — and that is
  * said only after the right password, so it reveals nothing to someone guessing.
  */
-export async function loginWithCollegeId(idRaw: string, password: string): Promise<'ok' | 'invalid' | 'locked' | 'unverified' | 'blocked'> {
+export async function loginWithCollegeId(idRaw: string, password: string, name?: string | null): Promise<'ok' | 'change' | 'invalid' | 'locked' | 'unverified' | 'blocked'> {
   const ip = headers().get('x-forwarded-for')?.split(',')[0]?.trim() || null;
-  const r = await verifyStudentLogin(idRaw, password, ip);
+  const r = await verifyStudentLogin(idRaw, password, ip, name);
   if (!r.ok) return r.reason;
   await startAppSession(r.subject);
-  return 'ok';
+  return r.mustChange ? 'change' : 'ok';
 }
 
 /** Starts the app session right after sign-up: a linked student (cid:) or a pending sign-up (pend:). */

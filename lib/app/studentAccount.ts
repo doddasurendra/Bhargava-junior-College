@@ -298,10 +298,32 @@ async function notifyParents(studentId: string, name: string, collegeId: string)
 // ---------------------------------------------------------------- sign-in
 
 const MAX_FAILS = 5, LOCK_MS = 15 * 60_000;
-export async function verifyStudentLogin(idRaw: string, password: string, ip: string | null): Promise<{ ok: true; collegeId: string; subject: string } | { ok: false; reason: 'invalid' | 'locked' | 'blocked' | 'unverified' }> {
-  const id = idRaw.includes('@') ? idRaw.trim().toLowerCase() : normCollegeId(idRaw);
+/** Register numbers are not case-sensitive and the dashes are optional: bjc2027jee1 → BJC-2027-JEE-0001. */
+export function normRegisterNo(raw: string): string {
+  const s = raw.trim().toUpperCase().replace(/[\s_]/g, '');
+  const m = /^BJC-?(\d{4})-?(JEE|NEET)-?(\d{1,4})$/.exec(s);
+  return m ? `BJC-${m[1]}-${m[2]}-${m[3].padStart(4, '0')}` : normCollegeId(raw);
+}
+/** The name on the record for a credential (linked student or pending sign-up). */
+async function recordNameOf(c: { studentId: string; pendingId: string | null }) {
+  if (c.pendingId) return (await pendingSignups.get(st(), c.pendingId))?.data.fullName ?? null;
+  return (await getAppStore().getStudent(c.studentId))?.fullName ?? null;
+}
+/**
+ * Student sign-in: Register Number + Student Name + Password, all three must match (STUDENT RECORDS §5).
+ * The name check ignores case, extra spaces and the order of initials. A wrong name counts as a failed attempt.
+ */
+export async function verifyStudentLogin(idRaw: string, password: string, ip: string | null, name?: string | null): Promise<{ ok: true; collegeId: string; subject: string; mustChange: boolean } | { ok: false; reason: 'invalid' | 'locked' | 'blocked' | 'unverified' }> {
+  const id = idRaw.includes('@') && name == null ? idRaw.trim().toLowerCase() : normRegisterNo(idRaw);
   const all = id.includes('@') ? (await credList(st())).filter((c) => c.data.email === id) : await credList(st(), { k1: id });
   if (!all.length) { await audit('login', 'unknown', id.includes('@') ? null : id, ip); return { ok: false, reason: 'invalid' }; }
+  if (name != null) {
+    const given = name.trim().replace(/\s+/g, ' ');
+    for (const cred of all) {
+      const rec = await recordNameOf(cred.data);
+      if (!rec || !namesMatch(given, rec)) (cred as { nameMismatch?: boolean }).nameMismatch = true;
+    }
+  }
   // One College ID can have a linked account and pending sign-ups (cases C/E): the password says whose it is.
   // Linked accounts are tried first; blocked / disabled ones never sign in.
   const ordered = [...all].sort((a, b) => Number(!!a.data.pendingId) - Number(!!b.data.pendingId));
@@ -311,7 +333,7 @@ export async function verifyStudentLogin(idRaw: string, password: string, ip: st
     const c = cred.data;
     if (c.lockedUntil && new Date(c.lockedUntil) > new Date()) { if (all.length === 1) return { ok: false, reason: 'locked' }; continue; }
     if (c.source === 'self' && !c.emailVerifiedAt && !c.authUserId && c.passwordHash && !c.createdAt) return { ok: false, reason: 'unverified' };
-    if (!(await b.verify(c, password))) { lastBad = cred; continue; }
+    if ((cred as { nameMismatch?: boolean }).nameMismatch || !(await b.verify(c, password))) { lastBad = cred; continue; }
     if (c.status !== 'active') { await audit('login', c.status, c.collegeId, ip); return { ok: false, reason: 'blocked' }; }
     let next = { ...c, failed: 0, lockedUntil: null };
     // an older account (hash in our store) moves into Supabase Auth on its first successful sign-in
@@ -320,7 +342,7 @@ export async function verifyStudentLogin(idRaw: string, password: string, ip: st
     }
     await studentCredentials.put(st(), next, cred.id);
     await audit('login', 'ok', c.collegeId, ip);
-    return { ok: true, collegeId: c.collegeId, subject: c.pendingId ? `pend:${c.pendingId}` : `cid:${c.collegeId}` };
+    return { ok: true, collegeId: c.collegeId, subject: c.pendingId ? `pend:${c.pendingId}` : `cid:${c.collegeId}`, mustChange: !!c.mustChange };
   }
   if (lastBad) {
     const c = lastBad.data;
@@ -331,6 +353,48 @@ export async function verifyStudentLogin(idRaw: string, password: string, ip: st
   }
   return { ok: false, reason: 'locked' };
 }
+// ---------------------------------------------------------------- admin-office passwords (temporary, change at first login)
+
+const TEMP_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+export function tempPassword() {
+  let p = '';
+  for (let i = 0; i < 10; i++) p += TEMP_ALPHABET[randomInt(0, TEMP_ALPHABET.length)];
+  return /\d/.test(p) ? p : `${p.slice(0, 9)}7`;
+}
+/** Admin office: set (or generate) a student's password. Returns the password to show once / print on a slip. */
+export async function officeSetStudentPassword(studentId: string, password: string | null, by: string): Promise<string> {
+  const s = await getAppStore().getStudent(studentId);
+  if (!s?.collegeId) throw new StudentAccountError('This student has no Register Number yet.');
+  const pw = password || tempPassword();
+  const problem = passwordProblem(pw, s.collegeId);
+  if (problem) throw new StudentAccountError(problem);
+  const cur = (await credList(st(), { k1: s.collegeId })).find((c) => c.data.studentId === studentId);
+  const b = backend();
+  if (cur) {
+    const set = await b.set({ authUserId: cur.data.authUserId, collegeId: s.collegeId, studentId, authLogin: cur.data.authLogin }, pw);
+    await studentCredentials.put(st(), { ...cur.data, ...set, mustChange: true, failed: 0, lockedUntil: null, status: cur.data.status === 'disabled' ? 'disabled' : cur.data.status }, cur.id);
+  } else {
+    const made = await b.create(s.collegeId, studentId, pw);
+    await studentCredentials.put(st(), { ...blankCred, collegeId: s.collegeId, studentId, ...made, createdAt: now(), source: 'app', pendingId: null, authLogin: null, mustChange: true });
+  }
+  await audit('reset', `office_password:${by.slice(0, 60)}`, s.collegeId, null, by);
+  return pw;
+}
+/** The signed-in student replaces a temporary password. */
+export async function studentChangePassword(collegeId: string, password: string, confirm: string) {
+  if (password !== confirm) throw new StudentAccountError('The two passwords don’t match.', 'confirm');
+  const problem = passwordProblem(password, collegeId);
+  if (problem) throw new StudentAccountError(problem, 'password');
+  const cur = (await credList(st(), { k1: collegeId })).find((c) => !c.data.pendingId);
+  if (!cur) throw new StudentAccountError('Account not found.');
+  const set = await backend().set({ authUserId: cur.data.authUserId, collegeId, studentId: cur.data.studentId, authLogin: cur.data.authLogin }, password);
+  await studentCredentials.put(st(), { ...cur.data, ...set, mustChange: false }, cur.id);
+  await audit('reset', 'changed_by_student', collegeId, null);
+}
+export async function mustChangePassword(collegeId: string) {
+  return (await credList(st(), { k1: collegeId })).some((c) => !c.data.pendingId && c.data.mustChange);
+}
+
 // ---------------------------------------------------------------- block / disable / reset
 
 async function credFor(studentId: string) {

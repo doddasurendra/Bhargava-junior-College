@@ -65,6 +65,13 @@ export default async function CollegeAssistantPage({ searchParams }: { searchPar
 function Result({ r }: { r: Answer }) {
   if (r.kind === 'none') return <p role="status" className="rounded-xl border border-line bg-surface px-4 py-3 text-sm">{r.text}</p>;
   if (r.kind === 'profile') return <ProfileCard p={r.profile} />;
+  if (r.kind === 'record') return (
+    <div className="rounded-xl border border-line bg-surface px-4 py-3 text-sm" data-testid="assistant-record">
+      <p className="font-semibold text-heading">{r.text}</p>
+      <dl className="mt-2 grid gap-1 sm:grid-cols-2">{r.lines.map(([k, v]) => <div key={k}><dt className="text-[11px] uppercase text-muted">{k}</dt><dd>{v}</dd></div>)}</dl>
+      <Link href={r.href} className="mt-2 inline-block underline">Open Student 360°</Link>
+    </div>
+  );
   return (
     <Panel title={r.text}>
       {r.kind === 'students' && (

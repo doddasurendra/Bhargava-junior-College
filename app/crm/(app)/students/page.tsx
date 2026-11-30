@@ -1,92 +1,165 @@
 import Link from 'next/link';
-import { Empty, programShort } from '@/components/crm/ui';
+import { ActionForm, Submit } from '@/components/crm/forms';
+import { CheckAll } from '@/components/crm/records';
+import { Empty } from '@/components/crm/ui';
+import { bulkClassAction, saveViewAction } from '@/app/crm/records-actions';
 import { requireStaff } from '@/lib/crm/auth';
-import { phoneFor } from '@/lib/crm/mask';
-import { allBatches, allStudents, readableStudentIds, visibleStudentIds } from '@/lib/school/common';
-import { PROGRAM_SLUGS } from '@/content/programs';
-import { canManageSignups, testStudentIds } from '@/lib/app/pendingAdmin';
+import { todayIST } from '@/lib/dates';
+import { getRecordStore } from '@/lib/records';
+import { canManageSignups } from '@/lib/app/pendingAdmin';
+import { completeness, feeSummary, normPhone, withAutoFields } from '@/lib/studentRecords/calc';
+import { srViews } from '@/lib/studentRecords/collections';
+import { CAMPUSES, CLASSES, SECTIONS, STREAM_SHORT, STUDENT_STATUSES, TRACKS } from '@/lib/studentRecords/fields';
+import * as R from '@/lib/studentRecords/service';
 import { SignupTools } from './SignupTools';
 
+export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Students' };
 
-type SP = { q?: string; batch?: string; section?: string; program?: string; mine?: string; view?: string };
+type SP = Record<string, string | undefined>;
+const COLUMNS = { app: 'Application No.', cls: 'Class', stream: 'Stream', section: 'Section', campus: 'Campus', track: 'Track', status: 'Status', stay: 'Stay', guardian: 'Guardian', phone: 'Guardian phone', fee: 'Fee status', pending: 'Pending', complete: 'Complete %' } as const;
+type Col = keyof typeof COLUMNS;
+const DEFAULT_COLS: Col[] = ['app', 'cls', 'stream', 'section', 'campus', 'status', 'stay', 'guardian', 'fee'];
+const PAGE = 50;
 
-/**
- * Student search (master prompt §4.B). Teachers read every student (Student 360); "My students" narrows to
- * the batches they teach. Search by name, College ID / admission number, student id, class, section, program.
- */
-export default async function StudentsPage({ searchParams }: { searchParams: SP }) {
-  const user = await requireStaff('students.view');
-  const [students, readable, mine, list] = await Promise.all([allStudents(), readableStudentIds(user), visibleStudentIds(user), allBatches()]);
-  const batchOf = new Map(list.flatMap((b) => b.data.studentIds.map((s) => [s, b] as const)));
-  const q = (searchParams.q ?? '').trim().toLowerCase().slice(0, 60);
-  const onlyMine = searchParams.mine === '1' && typeof mine !== 'string';
-  const sections = [...new Set(list.map((b) => b.data.section))].sort();
-  const rows = students.filter((s) => {
-    if (readable !== 'all' && !readable.has(s.id)) return false;
-    if (onlyMine && mine instanceof Set && !mine.has(s.id)) return false;
-    const b = batchOf.get(s.id);
-    if (searchParams.batch && b?.id !== searchParams.batch) return false;
-    if (searchParams.section && b?.data.section !== searchParams.section) return false;
-    if (searchParams.program && s.program !== searchParams.program) return false;
-    if (!q) return true;
-    return [s.fullName, s.collegeId ?? '', s.id, s.leadId, b?.data.name ?? ''].some((v) => v.toLowerCase().includes(q));
-  });
-  const sel = 'input py-2 text-sm';
+export default async function StudentsPage({ searchParams: sp }: { searchParams: SP }) {
+  const user = await requireStaff();
+  if (!R.canOpenRecords(user)) return <Empty>You do not have access to student records.</Empty>;
   const office = canManageSignups(user);
-  const testIds = office ? await testStudentIds() : new Set<string>();
+  if (!R.recordsAvailable()) return <Empty>Student Records needs the Supabase database.</Empty>;
+  const all = await R.listStudents();
+  const readable = (await Promise.all(all.map(async (s) => ((await R.canReadStudent(user, s)) ? s : null)))).filter(Boolean) as R.StudentRec[];
+  const fees = R.canSeeFees(user);
+  const [pays, settings, views] = await Promise.all([fees ? R.allPayments() : Promise.resolve([]), R.feeSettings(), srViews.list(getRecordStore(), { k1: user.id })]);
+  const today = todayIST();
+  const rows = readable.map((s) => {
+    const p = withAutoFields(R.effectiveProfile(s));
+    const f = fees ? feeSummary(p, pays.filter((x) => x.studentId === s.id || x.leadId === s.leadId), settings.termDates, today) : null;
+    return { s, p, f };
+  });
+  const q = (sp.q ?? '').trim().toLowerCase().slice(0, 60);
+  const qPhone = normPhone(q);
+  const filtered = rows.filter(({ s, p, f }) => {
+    const v = (x: unknown) => String(x ?? '');
+    if (sp.campus && v(p.class?.campus ?? p.admission?.campus) !== sp.campus) return false;
+    if (sp.cls && v(p.class?.cls ?? p.admission?.admissionClass) !== sp.cls) return false;
+    if (sp.stream && v(p.class?.stream) !== sp.stream && !v(p.admission?.stream).startsWith(sp.stream)) return false;
+    if (sp.section && v(p.class?.section ?? p.admission?.section) !== sp.section) return false;
+    if (sp.track && v(p.admission?.track) !== sp.track) return false;
+    if (sp.status && v(p.admission?.studentStatus) !== sp.status) return false;
+    if (sp.stay === 'hostel' && s.stay !== 'hostel') return false;
+    if (sp.stay === 'day' && s.stay !== 'day') return false;
+    if (sp.fee && f?.status !== sp.fee) return false;
+    if (sp.test === '1' && !s.isTest) return false;
+    if (sp.test === '0' && s.isTest) return false;
+    if (!q) return true;
+    const phones = [p.student?.mobile, p.father?.mobile, p.mother?.mobile, p.guardian?.mobile].map((x) => normPhone(x));
+    return [s.fullName, s.collegeId ?? '', s.applicationNo ?? ''].some((x) => x.toLowerCase().includes(q)) || (qPhone.length >= 4 && phones.some((x) => x.includes(qPhone)));
+  });
+  const colsel = sp.colsel as unknown as string | string[] | undefined;
+  const cols = (colsel ? ([] as string[]).concat(colsel).flatMap((x) => x.split(',')) : DEFAULT_COLS).filter((c): c is Col => c in COLUMNS && (fees || !['fee', 'pending'].includes(c)));
+  const page = Math.max(1, Number(sp.page) || 1);
+  const pages = Math.max(1, Math.ceil(filtered.length / PAGE));
+  const shown = filtered.slice((page - 1) * PAGE, page * PAGE);
+  const qs = (patch: SP) => { const u = new URLSearchParams(Object.entries({ ...sp, ...patch }).filter(([, v]) => v) as [string, string][]); return `?${u}`; };
+  const cell = (c: Col, r: (typeof rows)[number]) => {
+    const { s, p, f } = r;
+    switch (c) {
+      case 'app': return <span className="font-mono">{s.applicationNo ?? '—'}</span>;
+      case 'cls': return String(p.class?.cls ?? p.admission?.admissionClass ?? '—');
+      case 'stream': return String(p.class?.stream ?? p.admission?.stream ?? '—');
+      case 'section': return String(p.class?.section ?? p.admission?.section ?? '—');
+      case 'campus': return String(p.class?.campus ?? p.admission?.campus ?? '—');
+      case 'track': return String(p.admission?.track ?? '—');
+      case 'status': return String(p.admission?.studentStatus ?? 'Active');
+      case 'stay': return s.stay === 'hostel' ? 'Hostel' : 'Day';
+      case 'guardian': return String(p.guardian?.name ?? s.guardianName);
+      case 'phone': return <span className="font-mono">{R.maskPhone(user, p.guardian?.mobile ?? s.guardianPhone.replace('+91', ''))}</span>;
+      case 'fee': return f ? <span className={f.status === 'Overdue' ? 'font-semibold text-maroon dark:text-gold' : ''}>{f.status}</span> : '—';
+      case 'pending': return f ? <span className="font-mono">₹{f.pending.toLocaleString('en-IN')}</span> : '—';
+      case 'complete': return `${completeness(p).pct}%`;
+    }
+  };
+  const sel = 'input py-2 text-sm';
+  const opts = (name: string, label: string, list: readonly string[]) => <select name={name} defaultValue={sp[name] ?? ''} aria-label={label} className={sel}><option value="">{label}: all</option>{list.map((x) => <option key={x}>{x}</option>)}</select>;
+  const exportIds = filtered.map((r) => r.s.id).join(',');
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="font-display text-3xl text-heading">{readable === 'all' && mine !== 'all' ? 'Student 360' : 'Students'}</h1>
-        <p className="text-sm text-muted">{rows.length} of {readable === 'all' ? students.length : readable.size} students{readable === 'all' && mine !== 'all' ? ' · you can read every student’s academic record; you edit only your own classes' : ''}</p>
-      </div>
-      {office && <SignupTools user={user} view={searchParams.view ?? 'pending'} />}
-      <form method="get" className="flex flex-wrap items-end gap-2" role="search">
-        <input name="q" defaultValue={q} placeholder="Name, College ID or student ID" aria-label="Search students" className="input w-64 py-2 text-sm" />
-        <select name="batch" defaultValue={searchParams.batch ?? ''} aria-label="Class" className={sel}>
-          <option value="">All classes</option>
-          {list.map((b) => <option key={b.id} value={b.id}>{b.data.name}</option>)}
-        </select>
-        <select name="section" defaultValue={searchParams.section ?? ''} aria-label="Section" className={sel}>
-          <option value="">All sections</option>
-          {sections.map((x) => <option key={x} value={x}>Section {x}</option>)}
-        </select>
-        <select name="program" defaultValue={searchParams.program ?? ''} aria-label="Program" className={sel}>
-          <option value="">All programs</option>
-          {PROGRAM_SLUGS.map((p) => <option key={p} value={p}>{programShort(p)}</option>)}
-        </select>
-        {mine !== 'all' && (
-          <label className="flex items-center gap-1.5 pb-2 text-sm">
-            <input type="checkbox" name="mine" value="1" defaultChecked={onlyMine} className="h-4 w-4 accent-maroon" /> My students only
-          </label>
-        )}
-        <button className="btn-primary py-2 text-sm">Search</button>
-        {(q || searchParams.batch || searchParams.section || searchParams.program || onlyMine) && <Link href="/crm/students" className="pb-2 text-sm underline">Clear</Link>}
-      </form>
-      {rows.length === 0 ? <Empty>No students{q ? ' match' : ' yet'}.</Empty> : (
-        <div className="overflow-x-auto rounded-2xl border border-line bg-surface">
-          <table className="table-base min-w-[720px] text-[13px]">
-            <thead><tr><th>Student</th><th>College ID</th><th>Program</th><th>Class</th><th>Section</th><th>Stay</th><th>Guardian</th></tr></thead>
-            <tbody>
-              {rows.map((s) => {
-                const b = batchOf.get(s.id);
-                return (
-                  <tr key={s.id}>
-                    <td><Link href={`/crm/students/${s.id}`} className="font-semibold text-heading hover:underline">{s.fullName}</Link>{mine !== 'all' && mine.has(s.id) && <span className="ml-1.5 rounded bg-bg px-1.5 py-0.5 text-[10px] uppercase text-muted">my class</span>}{testIds.has(s.id) && <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-900">test</span>}</td>
-                    <td className="font-mono">{s.collegeId}</td>
-                    <td>{programShort(s.program)}</td>
-                    <td>{b?.data.name ?? <span className="text-maroon dark:text-gold">Not allotted</span>}</td>
-                    <td>{b?.data.section ?? '—'}</td>
-                    <td className="capitalize">{s.stay}</td>
-                    <td>{s.guardianName} <span className="font-mono text-xs text-muted">{phoneFor(user, s.guardianPhone)}</span></td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="font-display text-3xl text-heading">Students</h1>
+          <p className="text-sm text-muted" data-testid="students-count">{filtered.length} of {readable.length} students{readable.length !== all.length ? ' (your sections)' : ''}</p>
         </div>
+        <div className="flex flex-wrap gap-2 text-sm" data-testid="students-toolbar">
+          {R.canImport(user) && <Link href="/crm/students/new" className="btn-primary py-1.5">+ Add student</Link>}
+          {R.canImport(user) && <Link href="/crm/students/import" className="btn-outline py-1.5">Import from Excel</Link>}
+          <a href={`/api/crm/students/export?ids=${filtered.length === readable.length ? 'all' : exportIds}${sp.test ? '' : ''}`} className="btn-outline py-1.5">Export Excel</a>
+          <a href={`/api/crm/students/export?format=pdf&ids=${filtered.length === readable.length ? 'all' : exportIds}`} className="btn-outline py-1.5">Export PDF</a>
+          {R.canImport(user) && <a href="/api/crm/students/template" className="btn-outline py-1.5">Download template</a>}
+          {R.canAttendance(user) && <Link href="/crm/students/attendance" className="btn-outline py-1.5">Attendance</Link>}
+          {R.canMarks(user) && <Link href="/crm/students/marks" className="btn-outline py-1.5">Marks</Link>}
+          {R.canImport(user) && <Link href="/crm/students/checks" className="btn-outline py-1.5">Data checks</Link>}
+          {R.canDelete(user) && <Link href="/crm/students/bin" className="btn-outline py-1.5">Recycle Bin</Link>}
+        </div>
+      </div>
+      {office && <details className="rounded-2xl border border-line bg-surface p-3"><summary className="cursor-pointer text-sm font-semibold">Student sign-ups and older import tools</summary><SignupTools user={user} view={sp.view ?? 'pending'} /></details>}
+
+      <form method="get" className="flex flex-wrap items-end gap-2" role="search">
+        <input name="q" defaultValue={sp.q ?? ''} placeholder="Name, register no., application no. or phone" aria-label="Search students" className="input w-72 py-2 text-sm" data-testid="students-search" />
+        {opts('campus', 'Campus', CAMPUSES)}{opts('cls', 'Class', CLASSES)}{opts('stream', 'Stream', STREAM_SHORT)}{opts('section', 'Section', SECTIONS)}{opts('track', 'Track', TRACKS)}{opts('status', 'Status', STUDENT_STATUSES)}
+        <select name="stay" defaultValue={sp.stay ?? ''} aria-label="Stay" className={sel}><option value="">Hostel / day: all</option><option value="hostel">Hostel</option><option value="day">Day scholar</option></select>
+        {fees && <select name="fee" defaultValue={sp.fee ?? ''} aria-label="Fee status" className={sel}><option value="">Fee status: all</option>{['Paid', 'Partially Paid', 'Overdue', 'Not Paid'].map((x) => <option key={x}>{x}</option>)}</select>}
+        <select name="test" defaultValue={sp.test ?? ''} aria-label="Test data" className={sel}><option value="">Real + test</option><option value="0">Real only</option><option value="1">Test only</option></select>
+        <details className="relative"><summary className="btn-outline cursor-pointer py-2 text-sm">Columns</summary>
+          <div className="absolute z-20 mt-1 grid w-56 gap-1 rounded-xl border border-line bg-surface p-2 text-sm shadow">{(Object.keys(COLUMNS) as Col[]).filter((c) => fees || !['fee', 'pending'].includes(c)).map((c) => <label key={c} className="flex gap-2"><input type="checkbox" name="colsel" value={c} defaultChecked={cols.includes(c)} className="accent-maroon" />{COLUMNS[c]}</label>)}</div>
+        </details>
+        <button className="btn-primary py-2 text-sm">Search</button>
+        <Link href="/crm/students" className="pb-2 text-sm underline">Clear</Link>
+      </form>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+        {views.length > 0 && <span className="text-muted">Saved views:</span>}
+        {views.map((v) => <Link key={v.id} href={`/crm/students?${v.data.query}`} className="rounded-full border border-line px-2 py-0.5 hover:bg-bg">{v.data.name}</Link>)}
+        <ActionForm action={saveViewAction} quiet className="flex items-center gap-1"><input type="hidden" name="query" value={new URLSearchParams(Object.entries(sp).filter(([k, v]) => v && k !== 'page') as [string, string][]).toString()} /><input name="name" placeholder="Save this view as…" className="input py-1 text-xs" /><Submit className="text-xs underline">Save</Submit></ActionForm>
+      </div>
+
+      {shown.length === 0 ? <Empty>No students match.</Empty> : (
+        <ActionForm action={bulkClassAction} reset={false} className="space-y-2">
+          <div className="overflow-x-auto rounded-2xl border border-line bg-surface">
+            <table className="table-base min-w-[900px] text-[13px]" data-testid="students-table">
+              <thead><tr><th><CheckAll /></th><th>Register No.</th><th>Student</th>{cols.map((c) => <th key={c}>{COLUMNS[c]}</th>)}</tr></thead>
+              <tbody>
+                {shown.map((r) => (
+                  <tr key={r.s.id}>
+                    <td><input type="checkbox" name="ids" value={r.s.id} className="h-4 w-4 accent-maroon" aria-label={`Select ${r.s.fullName}`} /></td>
+                    <td><Link href={`/crm/students/${r.s.collegeId}`} className="font-mono font-semibold text-heading underline-offset-2 hover:underline" data-testid="reg-link">{r.s.collegeId}</Link></td>
+                    <td>{r.s.fullName}{r.s.isTest && <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-900">test</span>}</td>
+                    {cols.map((c) => <td key={c}>{cell(c, r)}</td>)}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {R.canEditSection(user, 'class') && (
+            <div className="flex flex-wrap items-end gap-2 rounded-2xl border border-line bg-surface p-3 text-sm">
+              <span className="font-semibold">Bulk update ticked students:</span>
+              <label><span className="label">Section</span><select name="section" className="input py-1.5"><option value="">—</option>{SECTIONS.map((x) => <option key={x}>{x}</option>)}</select></label>
+              <label><span className="label">Class teacher</span><input name="classTeacher" className="input py-1.5" /></label>
+              <label className="flex items-center gap-1 pb-2"><input type="checkbox" name="promote" value="1" className="accent-maroon" /> Promote XI → XII</label>
+              <label><span className="label">New academic year</span><input name="academicYear" placeholder="2027-28" className="input py-1.5" /></label>
+              <Submit className="btn-outline py-1.5 text-sm">Apply</Submit>
+              <a href={`/api/crm/students/id-cards?ids=${shown.map((r) => r.s.id).join(',')}`} className="btn-outline py-1.5 text-sm">ID cards (this page)</a>
+              {R.canDelete(user) && <button type="submit" formAction="/api/crm/students/password-slips" formMethod="post" formTarget="_blank" formEncType="multipart/form-data" className="btn-outline py-1.5 text-sm" data-testid="gen-passwords">Generate passwords → slips (ticked)</button>}
+            </div>
+          )}
+        </ActionForm>
+      )}
+      {pages > 1 && (
+        <nav className="flex items-center gap-2 text-sm" aria-label="Pages">
+          {page > 1 && <Link href={qs({ page: String(page - 1) })} className="underline">← Previous</Link>}
+          <span className="text-muted">Page {page} of {pages}</span>
+          {page < pages && <Link href={qs({ page: String(page + 1) })} className="underline">Next →</Link>}
+        </nav>
       )}
     </div>
   );

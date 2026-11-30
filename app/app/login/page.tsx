@@ -25,7 +25,7 @@ export default async function AppLoginPage({ searchParams }: { searchParams: Rec
         <p className="mt-1 text-sm text-muted">{as ? `${FAMILY_LABELS[as]} sign-in` : 'Student & parent portal'}</p>
         {as && (
           <p className="mt-2 text-xs text-muted">
-            {as === 'student' ? 'Sign in with your College ID (registration number) and password.' : as === 'applicant' ? 'Use the mobile number you enquired with.' : 'Use the mobile number registered with the college.'}{' '}
+            {as === 'student' ? 'Sign in with your Register Number, your name and your password.' : as === 'applicant' ? 'Use the mobile number you enquired with.' : 'Use the mobile number registered with the college.'}{' '}
             <Link href="/login" className="underline">Choose another role</Link>
           </p>
         )}
@@ -49,7 +49,7 @@ export default async function AppLoginPage({ searchParams }: { searchParams: Rec
       </p>
       {devLoginEnabled() && <DevSignIn />}
       <p className="mt-6 text-center text-xs text-muted">
-        Students sign in with their College ID and password. Parents and applicants use the mobile number registered with the college. Trouble signing in? Call{' '}
+        Students sign in with their Register Number, name and password. Parents and applicants use the mobile number registered with the college. Trouble signing in? Call{' '}
         <a className="font-mono" href={`tel:${college.phones[0].tel}`}>
           {college.phones[0].display}
         </a>

@@ -630,6 +630,8 @@ export const studentCredentials = collection({
     /** internal Supabase Auth login key when it differs from the College ID (pending sign-ups use their temporary id) */
     authLogin: z.string().max(120).nullable().default(null),
     isTest: z.boolean().default(false),
+    /** a temporary password set by the admin office: the student must change it at first login */
+    mustChange: z.boolean().default(false),
   }),
   k1: (d) => d.collegeId,
   k2: (d) => d.studentId,

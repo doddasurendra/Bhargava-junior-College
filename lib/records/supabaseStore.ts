@@ -34,6 +34,15 @@ export function createSupabaseRecordStore(url: string, serviceKey: string): Reco
       if (error) throw new Error(error.message);
       return toRec<T>(data as Row);
     },
+    async putMany(collection, rows) {
+      const now = new Date().toISOString();
+      for (let i = 0; i < rows.length; i += 500) {
+        const chunk = rows.slice(i, i + 500).map((r) => ({ collection, id: r.id, k1: r.k1, k2: r.k2, data: r.data, updated_at: now }));
+        const { error } = await sb.from('records').upsert(chunk, { onConflict: 'collection,id' });
+        if (error) throw new Error(error.message);
+      }
+      return rows.length;
+    },
     async remove(collection, id) {
       const { error } = await sb.from('records').delete().eq('collection', collection).eq('id', id);
       if (error) throw new Error(error.message);

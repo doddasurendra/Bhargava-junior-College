@@ -45,6 +45,7 @@ export type Answer =
   | { kind: 'leads'; text: string; rows: { id: string; name: string; phone: string; category: string; owner: string | null; lastContact: string | null }[] }
   | { kind: 'dues'; text: string; rows: { id: string; name: string; collegeId: string | null; overdue: number; outstanding: number }[] }
   | { kind: 'notes'; text: string; rows: (Doc & { snippet: string; score: number })[] }
+  | { kind: 'record'; text: string; lines: [string, string][]; href: string }
   | { kind: 'none'; text: string };
 
 const istDate = (iso: string) => new Date(new Date(iso).getTime() + 5.5 * 3600_000).toISOString().slice(0, 10);
@@ -235,13 +236,15 @@ export async function ask(user: Staff, question: string): Promise<Answer> {
   const q = question.trim().slice(0, 500);
   if (!q) return { kind: 'none', text: 'Type a College ID, a student name or a question.' };
   const intent = parseQuery(q);
-  const { result, studentIds } = await answer(user, intent);
+  // A Register Number on its own → the Student Records summary (per role) with a link to Student 360°
+  const rec = /^\s*BJC-?\d{4}-?(JEE|NEET)-?\d{1,4}\s*$/i.test(q) ? await recordAnswer(user, q) : null;
+  const { result, studentIds } = rec ?? (await answer(user, intent));
   const entry = {
     actorId: user.id,
     role: user.roles[0] ?? 'staff',
     query: q,
     intent: intent.kind,
-    resultCount: result.kind === 'none' ? 0 : result.kind === 'profile' || result.kind === 'compare' ? 1 : result.rows.length,
+    resultCount: result.kind === 'none' ? 0 : result.kind === 'profile' || result.kind === 'compare' || result.kind === 'record' ? 1 : result.rows.length,
     studentIds: studentIds.slice(0, 200),
     at: new Date().toISOString(),
   };
@@ -253,6 +256,24 @@ export async function ask(user: Staff, question: string): Promise<Answer> {
     if (error) console.error('[assistant] ai_query_audit insert failed', error.message);
   }
   return result;
+}
+
+async function recordAnswer(user: Staff, q: string): Promise<{ result: Answer; studentIds: string[] } | null> {
+  const R = await import('../studentRecords/service');
+  if (!R.recordsAvailable()) return null;
+  const s = await R.getStudentRec(q);
+  if (!s || !(await R.canReadStudent(user, s))) return { result: { kind: 'none', text: 'No student with that Register Number in your records.' }, studentIds: [] };
+  const full = await R.fullRecord(s);
+  const p = full.profile, tabs = R.tabsFor(user);
+  const v = (x: unknown) => (x === null || x === undefined || x === '' ? '—' : String(x));
+  const lines: [string, string][] = [['Register No.', v(s.collegeId)], ['Name', s.fullName], ['Class', `${v(p.class?.cls)} ${v(p.class?.stream)} · Section ${v(p.class?.section)}`], ['Campus', v(p.class?.campus ?? p.admission?.campus)], ['Status', v(p.admission?.studentStatus)]];
+  if (tabs.includes('personal')) lines.push(['Guardian', `${v(p.guardian?.name)} · ${R.maskPhone(user, p.guardian?.mobile)}`], ['Emergency', `${v(p.emergency?.name)} · ${R.maskPhone(user, p.emergency?.number)}`]);
+  if (tabs.includes('admission')) lines.push(['Admission', `${v(p.admission?.admissionDate)} · ${v(p.admission?.track)} · ${v(p.admission?.mode)}`]);
+  if (tabs.includes('hostel')) lines.push(['Hostel', `${v(p.hostel?.residential)} · ${v(p.hostel?.hostelName)} room ${v(p.hostel?.room)}`]);
+  if (tabs.includes('attendance') && full.attendance.length) { const a = full.attendance; lines.push(['Attendance', `${Math.round(((a.filter((x) => x.status === 'Present' || x.status === 'Late').length + a.filter((x) => x.status === 'Half Day').length * 0.5) / a.length) * 1000) / 10}% over ${a.length} days`]); }
+  if (tabs.includes('ipe')) { const last = full.results.filter((r) => r.row).sort((a, b) => (a.exam?.date ?? '').localeCompare(b.exam?.date ?? '')).at(-1); if (last) lines.push(['Last exam', `${last.exam?.name}: ${last.row!.pct}% (rank ${last.row!.rank})`]); }
+  if (tabs.includes('fees')) lines.push(['Fees', `${full.fees.status} · paid ₹${full.fees.paid.toLocaleString('en-IN')} · pending ₹${full.fees.pending.toLocaleString('en-IN')}`]);
+  return { result: { kind: 'record', text: `${s.fullName} (${s.collegeId})`, lines, href: `/crm/students/${s.collegeId}` }, studentIds: [s.id] };
 }
 
 export async function recentQueries(user: Staff, limit = 30) {

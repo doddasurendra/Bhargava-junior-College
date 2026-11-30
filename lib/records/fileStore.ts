@@ -35,6 +35,20 @@ export function createFileRecordStore(): RecordStore {
         return rec;
       }),
 
+    putMany: <T,>(collection: string, rows: { id: string; k1: string | null; k2: string | null; data: T }[]) =>
+      tx((db) => {
+        const list = (db.records[collection] ??= []);
+        const now = new Date().toISOString();
+        const at = new Map(list.map((x, i) => [x.id, i]));
+        for (const r of rows) {
+          const i = at.get(r.id);
+          const rec: Rec<T> = { id: r.id, collection, k1: r.k1, k2: r.k2, data: r.data, createdAt: i !== undefined ? list[i].createdAt : now, updatedAt: now };
+          if (i !== undefined) list[i] = rec;
+          else { at.set(r.id, list.length); list.push(rec); }
+        }
+        return rows.length;
+      }),
+
     remove: (collection, id) =>
       tx((db) => {
         db.records[collection] = (db.records[collection] ?? []).filter((r) => r.id !== id);

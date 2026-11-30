@@ -70,3 +70,50 @@ export function excelSerialToIso(v: string): string | null {
   const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(+v) * 86_400_000);
   return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
 }
+
+/** Every worksheet by name (workbook order) → rows of strings. Same limits as readXlsxRows, 30 sheets max. */
+export function readXlsxSheets(buf: Buffer): Map<string, string[][]> {
+  const z = entries(buf);
+  const wb = z.get('xl/workbook.xml'), rels = z.get('xl/_rels/workbook.xml.rels');
+  if (!wb || !rels) throw new XlsxError('This is not a valid .xlsx workbook.');
+  const relXml = read(buf, rels);
+  const target = new Map<string, string>();
+  for (const r of relXml.match(/<Relationship [^>]*>/g) ?? []) {
+    const id = /Id="([^"]+)"/.exec(r)?.[1], t = /Target="([^"]+)"/.exec(r)?.[1];
+    if (id && t) target.set(id, t.replace(/^\/?xl\//, '').replace(/^\//, ''));
+  }
+  const shared: string[] = [];
+  const ss = z.get('xl/sharedStrings.xml');
+  if (ss) for (const si of read(buf, ss).match(/<si>[\s\S]*?<\/si>/g) ?? []) shared.push(unxml((si.match(/<t[^>]*>([\s\S]*?)<\/t>/g) ?? []).map((t) => t.replace(/<t[^>]*>|<\/t>/g, '')).join('')));
+  const out = new Map<string, string[][]>();
+  for (const sh of (read(buf, wb).match(/<sheet [^>]*\/?>/g) ?? []).slice(0, 30)) {
+    const name = unxml(/name="([^"]*)"/.exec(sh)?.[1] ?? '');
+    const rid = /r:id="([^"]+)"/.exec(sh)?.[1] ?? '';
+    const part = z.get(`xl/${target.get(rid) ?? ''}`);
+    if (!name || !part) continue;
+    out.set(name, sheetRows(read(buf, part), shared));
+  }
+  return out;
+}
+
+function sheetRows(xml: string, shared: string[]): string[][] {
+  const rows: string[][] = [];
+  for (const row of xml.match(/<row[^>]*>[\s\S]*?<\/row>|<row[^>]*\/>/g) ?? []) {
+    if (rows.length >= 20_000) throw new XlsxError('A sheet has more than 20 000 rows.');
+    const rn = Number(/<row[^>]*\br="(\d+)"/.exec(row)?.[1] ?? rows.length + 1);
+    while (rows.length < rn - 1) rows.push([]);
+    const cells: string[] = [];
+    for (const c of row.match(/<c [^>]*?(?:\/>|>[\s\S]*?<\/c>)/g) ?? []) {
+      const ref = /r="([A-Z]+\d+)"/.exec(c)?.[1];
+      const t = /t="(\w+)"/.exec(c)?.[1];
+      const v = /<v>([\s\S]*?)<\/v>/.exec(c)?.[1];
+      const inline = /<is>[\s\S]*?<t[^>]*>([\s\S]*?)<\/t>/.exec(c)?.[1];
+      const val = t === 's' && v !== undefined ? shared[+v] ?? '' : t === 'inlineStr' ? unxml(inline ?? '') : v !== undefined ? unxml(v) : '';
+      const idx = ref ? colIndex(ref) : cells.length;
+      if (idx > 120) continue;
+      cells[idx] = val;
+    }
+    rows.push(Array.from(cells, (x) => x ?? ''));
+  }
+  return rows;
+}

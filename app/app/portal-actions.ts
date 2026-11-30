@@ -44,17 +44,18 @@ async function run(fn: () => Promise<string | void>, paths: string[]): Promise<A
 // ---------------------------------------------------------------- sign-in & consent
 export async function collegeIdLoginAction(_: AppState, fd: FormData): Promise<AppState> {
   const id = s(fd, 'collegeId') ?? '';
+  const name = s(fd, 'name') ?? '';
   const pw = typeof fd.get('password') === 'string' ? String(fd.get('password')) : '';
-  if (!id || !pw) return { error: 'Enter your College ID / registration number and password.' };
+  // one message for every failure: it never says which of the three was wrong
+  const wrong = 'Register number, name or password is incorrect.';
+  if (!id || !name || !pw) return { error: 'Enter your Register Number, your name and your password.' };
   if (!rateLimit(`cid-login:${id.toUpperCase()}`, 10, 10 * 60_000)) return { error: 'Too many attempts. Please wait a few minutes.' };
-  const r = await loginWithCollegeId(id.slice(0, 254), pw.slice(0, 200));
-  if (r === 'locked') return { error: 'Too many wrong passwords. Try again in 15 minutes, or use Forgot password? to set a new one.' };
+  const r = await loginWithCollegeId(id.slice(0, 40), pw.slice(0, 200), name.slice(0, 80));
+  if (r === 'locked') return { error: 'Too many wrong attempts. Your login is locked for 15 minutes.' };
   if (r === 'blocked') return { error: 'This account is blocked. Please contact the admin office.' };
-  if (r === 'unverified') return { error: 'Confirm your email first: open the link we emailed you when you registered.' };
-  if (r === 'invalid') return { error: 'College ID / registration number or password is incorrect. First time? Use Create your login.' };
-  redirect('/app');
+  if (r === 'invalid' || r === 'unverified') return { error: wrong };
+  redirect(r === 'change' ? '/app/change-password' : '/app');
 }
-
 export async function consentAction(fd: FormData) {
   const u = await requireAppUser();
   if (fd.get('agree') !== 'on') redirect('/app/consent?declined=1');

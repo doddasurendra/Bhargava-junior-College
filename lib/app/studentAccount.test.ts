@@ -75,7 +75,7 @@ describe('student account lifecycle (local store)', () => {
     await expect(A.signUp({ ...base, website: 'spam' }, ip())).rejects.toThrow(/try again/); // honeypot
     expect(await A.signUp(base, ip())).toEqual({ kind: 'active', collegeId, studentId, name: 'Divya Sri' });
     expect(await A.signUp(base, ip())).toEqual({ kind: 'exists' });
-    expect(await A.verifyStudentLogin(collegeId, 'mango77river', ip())).toEqual({ ok: true, collegeId, subject: `cid:${collegeId}` });
+    expect(await A.verifyStudentLogin(collegeId, 'mango77river', ip())).toEqual({ ok: true, collegeId, subject: `cid:${collegeId}`, mustChange: false });
     expect(await A.verifyStudentLogin(collegeId, 'wrong-pass1', ip())).toEqual({ ok: false, reason: 'invalid' });
   });
 

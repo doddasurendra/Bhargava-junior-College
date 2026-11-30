@@ -58,7 +58,7 @@ describe('student sign-up never fails for valid details', () => {
     expect((await pendingSignups.get(getRecordStore(), (other as { pendingId: string }).pendingId))!.data).toMatchObject({ case: 'E', conflictType: 'duplicate_signup' });
     // each password signs into its own account; the pending profile has its own id and no record behind it
     const login = await A.verifyStudentLogin('BJC-2027-JEE-0007', 'mango77river', ip());
-    expect(login).toEqual({ ok: true, collegeId: 'BJC-2027-JEE-0007', subject: `pend:${id}` });
+    expect(login).toEqual({ ok: true, collegeId: 'BJC-2027-JEE-0007', subject: `pend:${id}`, mustChange: false });
     const { resolveProfiles } = await import('./service');
     expect(await resolveProfiles(`pend:${id}`)).toEqual([expect.objectContaining({ kind: 'student', studentId: `pending-${id}`, pending: true })]);
     expect((await A.verifyStudentLogin('BJC-2027-JEE-0007', 'lotus55pond', ip())).ok).toBe(true);

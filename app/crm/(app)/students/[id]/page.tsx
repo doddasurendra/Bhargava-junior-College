@@ -1,240 +1,299 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { certificateAction, checkInAction, disciplineAction, mentorNoteAction } from '@/app/crm/school-actions';
-import { QuickForm } from '@/components/crm/QuickForm';
-import { studentAccountResetAction, studentAccountStatusAction, studentPhoneAction } from '@/app/crm/guardian-actions';
-import { ActionButton } from '@/components/crm/QuickForm';
-import { accountSummary } from '@/lib/app/studentAccount';
-import { Empty, Panel, programShort } from '@/components/crm/ui';
+import { ActionForm, Submit } from '@/components/crm/forms';
+import { FieldInputs, FieldView, fmtValue } from '@/components/crm/recordFields';
+import { Empty, Panel } from '@/components/crm/ui';
+import { addPaymentAction, decidePaymentDeleteAction, deleteDocumentAction, feeSettingsAction, markAttendanceAction, requestPaymentDeleteAction, saveSectionAction, setPasswordAction, softDeleteAction, uploadDocumentAction } from '@/app/crm/records-actions';
 import { requireStaff } from '@/lib/crm/auth';
-import { phoneFor } from '@/lib/crm/mask';
-import { can } from '@/lib/crm/permissions';
-import { addDays, formatDate, formatDateTime, todayIST } from '@/lib/dates';
-import { batchMaterials, batchRegisters, studentResults } from '@/lib/school/academics';
-import { batchOf, requireReadsStudent, roomOf, SchoolError, store, studentsById } from '@/lib/school/common';
-import { attendanceSummary } from '@/lib/school/logic';
-import { getAppStore } from '@/lib/app/service';
-import { homework, timetable } from '@/lib/records/collections';
-import { deliveryLabel, getMessageStore } from '@/lib/whatsapp/service';
-import { studentFile } from '@/lib/school/mentoring';
-import { busFor, certificatesFor } from '@/lib/school/operations';
-import { campusOfLead } from '@/lib/campus';
-import { campusLabel } from '@/content/brochure';
+import { getLang } from '@/lib/i18n-server';
+import { todayIST } from '@/lib/dates';
+import { completeness } from '@/lib/studentRecords/calc';
+import { DOC_KINDS, DOC_LABELS } from '@/lib/studentRecords/collections';
+import { ATTENDANCE_STATUSES, DOC_STATUSES, FEE_COMPONENTS, labelOf, PAYMENT_MODES, SECTION, SECTION_DEFS, TERMS, type TabKey } from '@/lib/studentRecords/fields';
+import * as R from '@/lib/studentRecords/service';
+import { LegacyPanels } from './LegacyPanels';
 
-export const metadata = { title: 'Student' };
+export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Student 360°' };
 
-export default async function StudentPage({ params }: { params: { id: string } }) {
-  const user = await requireStaff('students.view');
-  try {
-    await requireReadsStudent(user, params.id);
-  } catch (e) {
-    if (e instanceof SchoolError) notFound();
-    throw e;
-  }
-  const s = (await studentsById()).get(params.id);
-  if (!s) notFound();
-  const today = todayIST();
-  const [batch, room, bus, certs, file, results, guardians, wa] = await Promise.all([batchOf(s.id), roomOf(s.id), busFor(s.id), certificatesFor(s.id), studentFile(user, s.id), studentResults(s.id), getAppStore().guardiansOf(s.id), getMessageStore().listForLead(s.leadId, 30)]);
-  const campus = campusLabel(await campusOfLead(s.leadId));
-  const acct = await accountSummary(s.id);
-  const [regs, hw, mats, subjectsTaught] = batch
-    ? await Promise.all([batchRegisters(batch.id, addDays(today, -180), today), homework.list(store(), { k1: batch.id }), batchMaterials(batch.id), timetable.list(store(), { k1: batch.id })])
-    : [[], [], [], []];
-  const months = [...new Set(regs.map((r) => r.date.slice(0, 7)))].sort().reverse().slice(0, 6);
-  const last30 = regs.filter((r) => r.date >= addDays(today, -30) && r.marks[s.id]).sort((a, b) => b.date.localeCompare(a.date));
-  const own = file.own; // in the user's own classes / office scope: may edit; otherwise read-only Student 360
-  const teachers = [...new Set(subjectsTaught.map((p) => p.data.subject))];
-  const parentMsgs = wa.outbound.filter((m) => guardians.some((g) => g.phone === m.to)).slice(0, 10);
+const TAB_LABELS: Record<TabKey, string> = { overview: 'Overview', personal: 'Personal & Parents', address: 'Address', school: 'School / SSC', admission: 'Admission & BSAT', class: 'Class', hostel: 'Hostel & Transport', fees: 'Fees', documents: 'Documents', attendance: 'Attendance', ipe: 'IPE Results', competitive: 'Competitive Results', entrance: 'Entrance Scores', medical: 'Medical & Safety', history: 'Change history', notes: 'Notes & mentoring' };
+const TAB_SECTIONS: Partial<Record<TabKey, string[]>> = { personal: ['student', 'father', 'mother', 'guardian', 'emergency', 'consent'], address: ['address'], school: ['ssc'], admission: ['admission', 'bsat'], class: ['class'], hostel: ['hostel'], entrance: ['entrance'], medical: ['medical'], fees: ['fee'] };
+const money = (n: number | null | undefined) => (n === null || n === undefined ? '—' : `₹${n.toLocaleString('en-IN')}`);
+
+export default async function Student360({ params, searchParams }: { params: { id: string }; searchParams: { tab?: string; edit?: string } }) {
+  const user = await requireStaff();
+  if (!R.canOpenRecords(user)) notFound();
+  if (!R.recordsAvailable()) return <Empty>Student Records needs the Supabase database.</Empty>;
+  const s = await R.getStudentRec(params.id);
+  if (!s || !(await R.canReadStudent(user, s))) notFound();
+  const tabs = R.tabsFor(user);
+  const tab = (tabs.includes(searchParams.tab as TabKey) ? searchParams.tab : 'overview') as TabKey;
+  const lang = getLang();
+  const rec = await R.fullRecord(s);
+  const p = rec.profile;
+  if (['fees', 'documents', 'medical'].includes(tab)) await R.logAccess(user, s.id, `view:${tab}`);
+  const mask = (v: unknown) => R.maskPhone(user, v);
+  const base = `/crm/students/${s.collegeId}`;
+  const comp = completeness(p);
+  const att = rec.attendance;
+  const present = att.filter((a) => a.status === 'Present' || a.status === 'Late').length + att.filter((a) => a.status === 'Half Day').length * 0.5;
+  const attPct = att.length ? Math.round((present / att.length) * 1000) / 10 : null;
+  const ipe = rec.results.filter((r) => r.exam?.kind === 'IPE'), comp2 = rec.results.filter((r) => r.exam?.kind !== 'IPE');
+  const photo = rec.documents.find((d) => d.kind === 'photo' && d.path);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <Link href="/crm/students" className="text-sm text-muted underline">← Students</Link>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-display text-3xl text-heading">{s.fullName}</h1>
-          <p className="text-sm text-muted"><span className="font-mono">{s.collegeId}</span> · {programShort(s.program)} · {batch?.data.name ?? 'no batch'} · {s.stay === 'hostel' ? `hostel${room ? ` room ${room.data.room}` : ''}` : `day scholar${bus ? ` · bus ${bus.data.busNo}` : ''}`}</p>
-          <p className="text-sm text-muted">Campus: <span className="font-semibold text-heading">{campus ?? 'not set'}</span>{can(user, 'lead.qualify') && <> · <Link href={`/crm/leads/${s.leadId}`} className="underline">change on the admission record</Link></>}</p>
-          <p className="text-sm text-muted">Guardian: {s.guardianName} · <span className="font-mono">{phoneFor(user, s.guardianPhone)}</span></p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex items-center gap-3">
+          {photo ? <img src={`/api/crm/students/doc/${encodeURIComponent(photo.id)}`} alt="" className="h-16 w-16 rounded-xl object-cover" /> : <div className="grid h-16 w-16 place-items-center rounded-xl bg-navy text-xl font-semibold text-white">{s.fullName.split(' ').map((w) => w[0]).slice(0, 2).join('')}</div>}
+          <div>
+            <h1 className="font-display text-3xl text-heading" data-testid="s360-name">{s.fullName}{s.isTest && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 align-middle text-[11px] font-semibold uppercase text-amber-900">test</span>}</h1>
+            <p className="text-sm text-muted"><span className="font-mono" data-testid="s360-id">{s.collegeId}</span> · App. {s.applicationNo ?? '—'} · {fmtValue(undefined, p.class?.cls)} {fmtValue(undefined, p.class?.stream)} · Sec {fmtValue(undefined, p.class?.section)} · {fmtValue(undefined, p.class?.campus ?? p.admission?.campus)} · {fmtValue(undefined, p.admission?.studentStatus)}</p>
+            <p className="text-xs text-muted">Last updated {new Date(s.updatedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })} · record {comp.pct}% complete</p>
+          </div>
         </div>
-        <div className="flex gap-2">
-          <Link href={`/crm/leads/${s.leadId}`} className="btn-outline py-1.5 text-sm">Admission record</Link>
-          <Link href={`/crm/students/${s.id}/report-card`} className="btn-outline py-1.5 text-sm">Report card</Link>
-          {can(user, 'certificates.issue') && <Link href={`/crm/students/${s.id}/id-card`} className="btn-outline py-1.5 text-sm">ID card</Link>}
+        <div className="flex flex-wrap gap-2">
+          <a href={`/api/crm/students/${s.collegeId}/pdf`} className="btn-outline py-1.5 text-sm">Print record (PDF)</a>
+          <a href={`/api/crm/students/id-cards?ids=${s.id}`} className="btn-outline py-1.5 text-sm">ID card</a>
+          <a href={`/api/crm/students/export?ids=${s.id}`} className="btn-outline py-1.5 text-sm">Excel</a>
         </div>
       </div>
 
-      {file.signals.warnings.length > 0 && (
-        <div role="status" className="rounded-xl bg-gold-100/70 px-4 py-3 text-sm dark:bg-gold/10">
-          <p className="font-semibold text-heading">Early warning</p>
-          <ul className="list-disc pl-5">{file.signals.warnings.map((w) => <li key={w}>{w}</li>)}</ul>
-        </div>
-      )}
+      <nav role="tablist" aria-label="Student record" className="flex flex-wrap gap-1 border-b border-line" data-testid="s360-tabs">
+        {tabs.map((t) => <Link key={t} role="tab" aria-selected={t === tab} href={`${base}?tab=${t}`} className={`rounded-t-lg px-3 py-1.5 text-sm ${t === tab ? 'bg-navy text-white dark:bg-gold dark:text-navy' : 'text-muted hover:text-heading'}`}>{TAB_LABELS[t]}</Link>)}
+      </nav>
 
-      {!own && <p role="status" className="rounded-xl border border-line bg-surface px-4 py-2 text-sm text-muted">Student 360 (read-only): this student is not in your classes, so you can view their academic record but not change it. Private mentor and wellbeing notes stay with their mentor.</p>}
-
-      <div className="grid gap-5 xl:grid-cols-3">
-        <Panel title="Personal details">
-          <dl className="grid grid-cols-2 gap-2 text-sm">
-            <dt className="text-muted">Date of birth</dt><dd>{formatDate(s.dob)}</dd>
-            <dt className="text-muted">Gender</dt><dd className="capitalize">{s.gender}</dd>
-            <dt className="text-muted">Program</dt><dd>{programShort(s.program)}</dd>
-            <dt className="text-muted">Class · section</dt><dd>{batch ? `${batch.data.name} · ${batch.data.section}` : 'Not allotted'}</dd>
-            <dt className="text-muted">Student ID</dt><dd className="font-mono text-xs">{s.id}</dd>
-            <dt className="text-muted">Admitted</dt><dd>{formatDate(s.createdAt.slice(0, 10))}</dd>
-            <dt className="text-muted">Student’s mobile</dt><dd className="font-mono text-xs">{s.loginPhone ? phoneFor(user, s.loginPhone) : 'not given'}</dd>
-          </dl>
-          {can(user, 'guardians.manage') && (
-            <div className="mt-3 border-t border-line pt-3">
-              <QuickForm action={studentPhoneAction} submit="Save mobile" reset={false} fields={[
-                { name: 'studentId', type: 'hidden', value: s.id },
-                { name: 'phone', label: 'Student’s own mobile (college record only)', type: 'tel', placeholder: '10-digit mobile, blank to remove' },
-              ]} />
-            </div>
-          )}
-        </Panel>
-        <Panel title="Student account">
-          {!acct.exists ? <Empty>No student account yet. The student signs up in the app with name, College ID, date of birth and a password.</Empty> : (
-            <div className="space-y-2 text-sm">
-              <p>Status: <b data-testid="student-account-status">{acct.status === 'active' ? 'Active' : acct.status === 'blocked' ? 'Blocked by a parent' : 'Disabled by the admin office'}</b>{acct.createdAt && <> · created {formatDate(acct.createdAt.slice(0, 10))}</>}{acct.statusAt && acct.status !== 'active' && <> · {acct.statusBy}, {formatDateTime(acct.statusAt)}</>}</p>
-              <p className="text-xs text-muted">Sign-in: College ID + password. No email or mobile on the account.{acct.resetPending ? ` A reset code from the ${acct.resetBy === 'office' ? 'admin office' : 'parent'} is waiting to be used.` : ''}</p>
-              {can(user, 'guardians.manage') && (
-                <div className="flex flex-wrap gap-2 border-t border-line pt-2">
-                  {acct.status === 'active'
-                    ? <ActionButton action={studentAccountStatusAction} label="Disable account" hidden={{ studentId: s.id, status: 'disabled' }} />
-                    : <ActionButton action={studentAccountStatusAction} label="Enable account" hidden={{ studentId: s.id, status: 'active' }} />}
-                  {acct.status === 'active' && <QuickForm action={studentAccountResetAction} submit="Reset password (one-time code)" reset={false} fields={[{ name: 'studentId', type: 'hidden', value: s.id }]} />}
-                </div>
-              )}
-            </div>
-          )}
-        </Panel>        <Panel title={`Parents (${guardians.length})`}>
-          {guardians.length === 0 ? <Empty>No parent linked.</Empty> : (
-            <ul className="space-y-1 text-sm">{guardians.map((g) => <li key={g.phone} className="flex justify-between gap-2"><span>{g.name} <span className="text-xs capitalize text-muted">{g.relation}</span></span><span className="font-mono text-xs">{phoneFor(user, g.phone)}</span></li>)}</ul>
-          )}
-          <p className="mt-2 text-xs text-muted">Parent numbers are verified by the admin office when the College ID is issued.</p>
-        </Panel>
-        <Panel title="Academic progress">
-          {results.length === 0 ? <Empty>No published results yet.</Empty> : (
-            <>
-              <p className="text-sm">Average {Math.round(results.reduce((a, r) => a + r.pct, 0) / results.length)}% over {results.length} test{results.length === 1 ? '' : 's'}</p>
-              <p className="mt-1 text-sm">Last 3: {results.slice(-3).map((r) => `${Math.round(r.pct)}%`).join(' → ')}{results.length >= 2 ? (results.at(-1)!.pct >= results.at(-2)!.pct ? ' (improving)' : ' (dropped)') : ''}</p>
-            </>
-          )}
-        </Panel>
-      </div>
-
-      <div className="grid gap-5 xl:grid-cols-2">
-        <Panel title="Attendance (30 days)">
-          <p className="text-sm">{file.signals.attendance.pct === null ? 'Not recorded yet.' : `${file.signals.attendance.pct}% · ${file.signals.attendance.absent} absent · ${file.signals.attendance.late} late · ${file.signals.attendance.leave} leave`}</p>
-          {last30.length > 0 && (
-            <ul className="mt-2 flex flex-wrap gap-1 text-[11px]" aria-label="Daily attendance">
-              {last30.map((r) => <li key={r.date} title={`${formatDate(r.date)}: ${r.marks[s.id]}${r.remarks?.[s.id] ? ` (${r.remarks[s.id]})` : ''}`} className={`rounded px-1.5 py-0.5 ${r.marks[s.id] === 'absent' ? 'bg-maroon text-white' : 'bg-bg'}`}>{formatDate(r.date, { day: 'numeric', month: 'short' })} {r.marks[s.id][0].toUpperCase()}</li>)}
-            </ul>
-          )}
-          {months.length > 0 && (
-            <table className="table-base mt-3 text-sm">
-              <thead><tr><th>Month</th><th className="text-right">Attendance</th><th className="text-right">Absent</th><th className="text-right">Late</th></tr></thead>
-              <tbody>{months.map((m) => { const a = attendanceSummary(regs.filter((r) => r.date.startsWith(m)), s.id); return <tr key={m}><td>{m}</td><td className="text-right font-mono">{a.pct === null ? '–' : `${a.pct}%`}</td><td className="text-right font-mono">{a.absent}</td><td className="text-right font-mono">{a.late}</td></tr>; })}</tbody>
-            </table>
-          )}
-          <p className="mt-2 text-xs text-muted">Attendance is taken once a day per class, so it is the same for every subject ({teachers.join(', ') || 'no subjects on the timetable'}).</p>
-        </Panel>
-        <Panel title="Examination marks">
-          {results.length === 0 ? <Empty>No published results.</Empty> : (
-            <ul className="space-y-2 text-sm">
-              {[...results].reverse().map((r) => (
-                <li key={r.test.id}>
-                  <div className="flex justify-between gap-2"><span>{r.test.title} <span className="text-xs text-muted">{formatDate(r.test.date, { day: 'numeric', month: 'short' })}{r.answers && Object.keys(r.answers).length ? ' · online' : ' · internal'}</span></span><span className="font-mono">{r.score}/{r.max} · {Math.round(r.pct)}% · rank {r.rank}/{r.of}</span></div>
-                  {Object.keys(r.bySubject ?? {}).length > 0 && <p className="text-xs text-muted">{Object.entries(r.bySubject).map(([k, v]) => `${k} ${v}`).join(' · ')}</p>}
-                </li>
-              ))}
-            </ul>
-          )}
-          <p className="mt-2 text-xs text-muted">Only published results are shown. Marks still being entered are visible to the subject teacher and exam cell only.</p>
-        </Panel>
-      </div>
-
-      <div className="grid gap-5 xl:grid-cols-2">
-        <Panel title="Homework">
-          {hw.length === 0 ? <Empty>No homework for this class.</Empty> : (
-            <ul className="space-y-1 text-sm">{hw.sort((a, b) => b.data.dueOn.localeCompare(a.data.dueOn)).slice(0, 8).map((h) => <li key={h.id} className="flex justify-between gap-2"><span>{h.data.subject}: {h.data.title}</span><span className="text-xs text-muted">due {formatDate(h.data.dueOn, { day: 'numeric', month: 'short' })}</span></li>)}</ul>
-          )}
-        </Panel>
-        <Panel title="Assignments and study material">
-          {mats.length === 0 ? <Empty>Nothing shared with this class yet.</Empty> : (
-            <ul className="space-y-1 text-sm">{mats.slice(0, 8).map((m) => <li key={m.id}><span className="mr-1 rounded bg-bg px-1.5 py-0.5 text-[10px] uppercase">{m.kind}</span>{m.url ? <a href={m.url} target="_blank" rel="noopener noreferrer" className="underline">{m.title}</a> : m.title} <span className="text-xs text-muted">· {m.subject}{m.dueDate ? ` · due ${formatDate(m.dueDate, { day: 'numeric', month: 'short' })}` : ''}</span></li>)}</ul>
-          )}
-        </Panel>
-      </div>
-
-      <div className="grid gap-5 xl:grid-cols-2">
-        <Panel title="Teacher remarks">
-          {file.notes.length === 0 ? <Empty>No remarks{own ? '' : ' shared with the family'} yet.</Empty> : (
-            <ul className="space-y-2 text-sm">{[...file.notes].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8).map((n, i) => <li key={i}><span className="text-xs text-muted">{formatDate(n.date, { day: 'numeric', month: 'short' })} · {n.kind.replace('_', ' ')}{n.shareWithParent ? ' · shared with parent' : ' · private'}</span><p>{n.note}</p></li>)}</ul>
-          )}
-        </Panel>
-        <Panel title="Parent communication (WhatsApp)">
-          {parentMsgs.length === 0 ? <Empty>No messages to the parents yet.</Empty> : (
-            <ul className="space-y-1 text-sm">{parentMsgs.map((m) => <li key={m.id}><span className="text-xs text-muted">{new Date(m.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · {m.template.replace(/^bjc_/, '').replace(/_/g, ' ')} · {deliveryLabel(m)}</span><p className="line-clamp-2 text-xs">{m.body}</p></li>)}</ul>
-          )}
-        </Panel>
-      </div>
-
-      {own && can(user, 'mentor.notes') && (
-        <div id="mentor" className="grid gap-5 xl:grid-cols-2">
-          <Panel title="Mentor notes">
-            {file.notes.length === 0 ? <Empty>No notes yet.</Empty> : (
-              <ul className="mb-3 space-y-2 text-sm">{file.notes.sort((a, b) => b.date.localeCompare(a.date)).map((n, i) => <li key={i}><span className="text-xs text-muted">{formatDate(n.date, { day: 'numeric', month: 'short' })} · {n.kind.replace('_', ' ')}{n.shareWithParent ? ' · shared with parent' : ''}</span><p>{n.note}</p></li>)}</ul>
-            )}
-            <QuickForm action={mentorNoteAction} submit="Add note" fields={[
-              { name: 'studentId', type: 'hidden', value: s.id },
-              { name: 'kind', label: 'Kind', type: 'select', options: [{ value: 'one_to_one', label: 'Weekly one-to-one' }, { value: 'note', label: 'Note' }, { value: 'parent_call', label: 'Parent call' }] },
-              { name: 'share', label: 'Include in the Sunday parent report', type: 'checkbox' },
-              { name: 'note', label: 'Note', type: 'textarea', required: true, wide: true },
-            ]} />
+      {tab === 'overview' && (
+        <div className="grid gap-4 xl:grid-cols-3">
+          <Panel title="Student">
+            <dl className="grid grid-cols-2 gap-2 text-sm">
+              <dt className="text-muted">Register No.</dt><dd className="font-mono">{s.collegeId}</dd>
+              <dt className="text-muted">Gender · DOB</dt><dd>{fmtValue(undefined, p.student?.gender)} · {fmtValue(SECTION.student.fields[4], p.student?.dob)}</dd>
+              <dt className="text-muted">Class</dt><dd>{fmtValue(undefined, p.class?.cls)} · {fmtValue(undefined, p.class?.stream)} · {fmtValue(undefined, p.class?.section)}</dd>
+              <dt className="text-muted">Campus</dt><dd>{fmtValue(undefined, p.class?.campus ?? p.admission?.campus)}</dd>
+              <dt className="text-muted">Track</dt><dd>{fmtValue(undefined, p.admission?.track)}</dd>
+              <dt className="text-muted">Stay</dt><dd>{fmtValue(undefined, p.hostel?.residential)}</dd>
+              <dt className="text-muted">Blood group</dt><dd>{fmtValue(undefined, p.student?.bloodGroup)}</dd>
+              <dt className="text-muted">Class teacher</dt><dd>{fmtValue(undefined, p.class?.classTeacher)}</dd>
+            </dl>
           </Panel>
-          {can(user, 'wellbeing.view') && (
-            <Panel title="Monthly wellbeing check-in">
-              {file.checks.length === 0 ? <Empty>No check-ins yet.</Empty> : (
-                <ul className="mb-3 space-y-1 text-sm">{file.checks.map((c) => <li key={c.month} className="flex justify-between"><span>{c.month}</span><span className={c.stress <= 2 ? 'font-semibold text-maroon dark:text-gold' : ''}>stress {c.stress}/5 · sleep {c.sleep}/5{c.followUp !== 'none' ? ` · ${c.followUp.replace('_', ' ')}` : ''}</span></li>)}</ul>
-              )}
-              <QuickForm action={checkInAction} submit="Save check-in" cols={3} fields={[
-                { name: 'studentId', type: 'hidden', value: s.id },
-                { name: 'month', label: 'Month', type: 'month', required: true, defaultValue: todayIST().slice(0, 7) },
-                { name: 'stress', label: 'How are they coping? (1 = very stressed, 5 = well)', type: 'select', options: [5, 4, 3, 2, 1].map((x) => ({ value: String(x), label: String(x) })) },
-                { name: 'sleep', label: 'Sleep (1–5)', type: 'select', options: [5, 4, 3, 2, 1].map((x) => ({ value: String(x), label: String(x) })) },
-                { name: 'note', label: 'Private note', type: 'textarea', wide: true },
-              ]} />
+          <Panel title="Contacts">
+            <ul className="space-y-1 text-sm">
+              {(['father', 'mother', 'guardian'] as const).map((k) => <li key={k} className="flex justify-between gap-2"><span>{fmtValue(undefined, p[k]?.name)} <span className="text-xs capitalize text-muted">{k === 'guardian' ? fmtValue(undefined, p.guardian?.relationship) : k}</span></span><span className="font-mono text-xs">{mask(p[k]?.mobile) || '—'}</span></li>)}
+              <li className="flex justify-between gap-2 border-t border-line pt-1"><span>Emergency: {fmtValue(undefined, p.emergency?.name)}</span><span className="font-mono text-xs">{mask(p.emergency?.number) || '—'}</span></li>
+            </ul>
+          </Panel>
+          <Panel title="At a glance">
+            <ul className="space-y-1 text-sm">
+              <li>Attendance: <b data-testid="s360-att">{attPct === null ? 'not recorded' : `${attPct}%`}</b>{att.length ? ` over ${att.length} days` : ''}</li>
+              {ipe.length > 0 && <li>Last IPE: <b>{ipe.at(-1)!.row?.pct ?? '—'}%</b> (rank {ipe.at(-1)!.row?.rank ?? '—'})</li>}
+              {comp2.length > 0 && <li>Last competitive: <b>{comp2.at(-1)!.row?.pct ?? '—'}%</b> (rank {comp2.at(-1)!.row?.rank ?? '—'})</li>}
+              {R.canSeeFees(user) && <li>Fees: <b data-testid="s360-fee-status">{rec.fees.status}</b> · paid {money(rec.fees.paid)} · pending {money(rec.fees.pending)}</li>}
+              <li>Documents verified: {rec.documents.filter((d) => d.status === 'Verified').length}/{rec.documents.length || 6}</li>
+              {comp.missing.length > 0 && <li className="text-xs text-maroon dark:text-gold">Missing: {comp.missing.slice(0, 4).join('; ')}{comp.missing.length > 4 ? '…' : ''}</li>}
+            </ul>
+          </Panel>
+          {R.canDelete(user) && (
+            <Panel title="Student login">
+              <p className="mb-2 text-xs text-muted">Sign-in is Register Number + Name + Password. Set or generate a temporary password; it is shown once and the student must change it at first login.</p>
+              <ActionForm action={setPasswordAction} reset={false} className="flex flex-wrap items-end gap-2">
+                <input type="hidden" name="studentId" value={s.id} />
+                <label className="block"><span className="label">Password (blank = generate)</span><input name="password" type="text" autoComplete="off" className="input py-1.5" /></label>
+                <Submit className="btn-outline py-1.5 text-sm">Set / reset password</Submit>
+              </ActionForm>
+            </Panel>
+          )}
+          {R.canDelete(user) && (
+            <Panel title="Delete student">
+              <p className="mb-2 text-xs text-muted">Moves the record to the Recycle Bin for 30 days (restore any time). Type the Student ID to confirm.</p>
+              <ActionForm action={softDeleteAction} className="space-y-2">
+                <input type="hidden" name="studentId" value={s.id} />
+                <input name="typed" required placeholder={s.collegeId ?? ''} className="input font-mono" aria-label="Type the Student ID" />
+                <input name="reason" placeholder="Reason (optional)" className="input" />
+                <Submit className="btn-outline py-1.5 text-sm text-maroon">Move to Recycle Bin</Submit>
+              </ActionForm>
             </Panel>
           )}
         </div>
       )}
 
-      <div className="grid gap-5 xl:grid-cols-2">
-        {can(user, 'certificates.issue') && (
-          <Panel title="Certificates">
-            {certs.length === 0 ? <Empty>None issued.</Empty> : (
-              <ul className="mb-3 space-y-1 text-sm">{certs.map((c) => <li key={c.id} className="flex justify-between gap-2"><span className="font-mono">{c.number}</span><span className="text-muted">{c.kind.toUpperCase()} · {formatDateTime(c.issuedAt)} · <Link href={`/crm/students/${s.id}/certificate/${c.id}`} className="underline">Print</Link></span></li>)}</ul>
+      {TAB_SECTIONS[tab]?.map((sec) => {
+        const editable = R.canEditSection(user, sec) || (sec === 'hostel' && R.canEditSection(user, 'hostel', 'transportRoute'));
+        const editing = searchParams.edit === sec && editable;
+        const locked = sec === 'hostel' ? SECTION.hostel.fields.filter((f) => !R.canEditSection(user, 'hostel', f.key)).map((f) => f.key) : [];
+        return (
+          <Panel key={sec} title={labelOf(SECTION[sec], lang)} actions={editable && !editing ? <Link href={`${base}?tab=${tab}&edit=${sec}`} className="text-sm underline" data-testid={`edit-${sec}`}>Edit</Link> : undefined}>
+            {editing ? (
+              <ActionForm action={saveSectionAction} reset={false} className="space-y-3">
+                <input type="hidden" name="studentId" value={s.id} /><input type="hidden" name="section" value={sec} />
+                <FieldInputs section={sec} values={p[sec] ?? {}} lang={lang} locked={[...(sec === 'student' ? ['collegeId', 'photo'] : []), ...locked]} />
+                <div className="flex gap-2"><Submit className="btn-primary py-1.5 text-sm">Save changes</Submit><Link href={`${base}?tab=${tab}`} className="btn-outline py-1.5 text-sm">Cancel</Link></div>
+              </ActionForm>
+            ) : <FieldView section={sec} values={p[sec] ?? {}} lang={lang} mask={mask} />}
+          </Panel>
+        );
+      })}
+
+      {tab === 'fees' && (
+        <>
+          <Panel title="Fee summary (calculated)">
+            <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4" data-testid="fee-summary">
+              {[['Total Fee', money(rec.fees.totalFee)], ['Total Concession', money(rec.fees.totalConcession)], ['Committed Fee', money(rec.fees.committed)], ['Total Fee Paid', money(rec.fees.paid)], ['Total Fee Pending', money(rec.fees.pending)], ['Fee Payment Status', rec.fees.status], ['Next Due Date', rec.fees.nextDue ?? '—'], ['Overdue Amount', money(rec.fees.overdue)]].map(([k, v]) => <div key={k}><dt className="text-[11px] uppercase text-muted">{k}</dt><dd className="font-mono" data-testid={`fee-${k.replace(/\s+/g, '-').toLowerCase()}`}>{v}</dd></div>)}
+            </dl>
+            <p className="mt-2 text-xs text-muted">Paid and pending are against the committed (course) fee. Overdue = terms due by today minus paid. Term due dates: {rec.settings.termDates.join(' · ')}.{rec.fees.otherPaid ? ` Other components paid: ${money(rec.fees.otherPaid)}.` : ''}</p>
+          </Panel>
+          <Panel title={`Payments (${rec.payments.length})`}>
+            {rec.payments.length === 0 ? <Empty>No payments yet.</Empty> : (
+              <div className="overflow-x-auto"><table className="table-base text-xs" data-testid="payments">
+                <thead><tr><th>Date</th><th>Receipt</th><th className="text-right">Amount</th><th>Mode</th><th>Reference</th><th>Component</th><th>Term</th><th>Collected by</th><th>Remarks</th><th></th></tr></thead>
+                <tbody>{rec.payments.map((x) => (
+                  <tr key={x.id}><td>{x.paidOn}</td><td className="font-mono">{x.receiptNo ? <a className="underline" href={`/api/crm/students/receipt/${x.id}`}>{x.receiptNo}</a> : x.status}</td><td className="text-right font-mono">{money(x.amount)}</td><td>{x.mode}</td><td className="font-mono">{x.reference ?? '—'}</td><td>{x.component ?? '—'}</td><td>{x.term ?? '—'}</td><td>{x.collectedBy ?? '—'}</td><td>{x.remarks ?? ''}</td>
+                    <td>{x.deleteRequestedAt ? (R.canApprovePayment(user) ? <span className="flex gap-1"><ActionForm action={decidePaymentDeleteAction} quiet><input type="hidden" name="paymentId" value={x.id} /><input type="hidden" name="approve" value="1" /><Submit className="text-xs underline text-maroon">Approve delete</Submit></ActionForm><ActionForm action={decidePaymentDeleteAction} quiet><input type="hidden" name="paymentId" value={x.id} /><input type="hidden" name="approve" value="0" /><Submit className="text-xs underline">Keep</Submit></ActionForm></span> : <span className="text-maroon">delete requested</span>)
+                      : (R.canPayments(user) || R.canDelete(user)) && <details><summary className="cursor-pointer text-xs underline">Delete…</summary><ActionForm action={requestPaymentDeleteAction} className="mt-1 space-y-1"><input type="hidden" name="paymentId" value={x.id} /><input name="reason" required minLength={5} placeholder="Reason" className="input py-1 text-xs" /><Submit className="text-xs underline">Request deletion</Submit></ActionForm></details>}</td></tr>
+                ))}</tbody>
+              </table></div>
             )}
-            <QuickForm action={certificateAction} submit="Issue" fields={[
-              { name: 'studentId', type: 'hidden', value: s.id },
-              { name: 'kind', label: 'Certificate', type: 'select', options: [{ value: 'bonafide', label: 'Bonafide' }, { value: 'study', label: 'Study certificate' }, { value: 'conduct', label: 'Conduct certificate' }, { value: 'tc', label: 'Transfer certificate (once)' }] },
-              { name: 'purpose', label: 'Purpose', type: 'text' },
-              { name: 'conduct', label: 'Conduct (TC / conduct)', type: 'text', defaultValue: 'Good' },
-            ]} />
+            {R.canPayments(user) && (
+              <ActionForm action={addPaymentAction} className="mt-3 grid gap-2 border-t border-line pt-3 sm:grid-cols-4">
+                <input type="hidden" name="studentId" value={s.id} />
+                <label><span className="label">Date</span><input name="paidOn" type="date" defaultValue={todayIST()} max={todayIST()} required className="input" /></label>
+                <label><span className="label">Amount (₹)</span><input name="amount" inputMode="numeric" required className="input font-mono" data-testid="pay-amount" /></label>
+                <label><span className="label">Mode</span><select name="mode" className="input">{PAYMENT_MODES.map((m) => <option key={m}>{m}</option>)}</select></label>
+                <label><span className="label">Transaction reference</span><input name="reference" className="input font-mono" /></label>
+                <label><span className="label">Fee component</span><select name="component" className="input">{FEE_COMPONENTS.map((m) => <option key={m}>{m}</option>)}</select></label>
+                <label><span className="label">Term / instalment</span><select name="term" className="input">{TERMS.map((m) => <option key={m}>{m}</option>)}</select></label>
+                <label className="sm:col-span-2"><span className="label">Remarks</span><input name="remarks" className="input" /></label>
+                <div className="sm:col-span-4"><Submit className="btn-primary py-1.5 text-sm">Add payment + receipt</Submit></div>
+              </ActionForm>
+            )}
           </Panel>
-        )}
-        {own && can(user, 'discipline.record') && (
-          <Panel title="Discipline record">
-            {file.discipline.length === 0 ? <Empty>Nothing recorded.</Empty> : <ul className="mb-3 space-y-1 text-sm">{file.discipline.map((d, i) => <li key={i}>{formatDate(d.date, { day: 'numeric', month: 'short' })}: {d.note}{d.action ? ` · ${d.action}` : ''}</li>)}</ul>}
-            <QuickForm action={disciplineAction} submit="Record" fields={[
-              { name: 'studentId', type: 'hidden', value: s.id },
-              { name: 'note', label: 'What happened', type: 'textarea', required: true, wide: true },
-              { name: 'actionTaken', label: 'Action taken', type: 'text', wide: true },
-            ]} />
-          </Panel>
-        )}
-      </div>
+          {(user.roles.includes('accounts') || user.roles.includes('super_admin')) && (
+            <Panel title="Term due dates (Accounts settings)">
+              <ActionForm action={feeSettingsAction} reset={false} className="flex flex-wrap items-end gap-2">
+                {rec.settings.termDates.map((d, i) => <label key={i}><span className="label">Term {i + 1}</span><input type="date" name={`t${i + 1}`} defaultValue={d} className="input" /></label>)}
+                <Submit className="btn-outline py-1.5 text-sm">Save dates</Submit>
+              </ActionForm>
+            </Panel>
+          )}
+        </>
+      )}
+
+      {tab === 'documents' && (
+        <Panel title="Documents">
+          <table className="table-base text-sm" data-testid="documents">
+            <thead><tr><th>Document</th><th>Status</th><th>File</th><th>Verified</th><th>Note</th>{R.canEditSection(user, 'student') && <th>Update</th>}</tr></thead>
+            <tbody>{[...DOC_KINDS.filter((k) => k !== 'other').map((k) => rec.documents.find((d) => d.kind === k) ?? { id: '', kind: k, status: 'Pending', path: null, fileName: null, verifiedBy: null, verifiedAt: null, note: null, aadhaarLast4: null, title: null }), ...rec.documents.filter((d) => d.kind === 'other')].map((d, i) => (
+              <tr key={`${d.kind}-${i}`}>
+                <td>{d.kind === 'other' ? d.title ?? 'Other document' : DOC_LABELS[d.kind]}{d.kind === 'aadhaar' && <span className="block text-[11px] text-muted">{d.aadhaarLast4 ? `XXXX XXXX ${d.aadhaarLast4}` : 'number not stored'}</span>}</td>
+                <td>{d.status}</td>
+                <td>{d.path ? <a href={`/api/crm/students/doc/${encodeURIComponent(d.id)}`} target="_blank" rel="noopener noreferrer" className="underline">{d.fileName ?? 'open'}</a> : '—'}</td>
+                <td className="text-xs">{d.verifiedBy ? `${d.verifiedBy}, ${d.verifiedAt ?? ''}` : '—'}</td>
+                <td className="text-xs">{d.note ?? ''}</td>
+                {R.canEditSection(user, 'student') && <td>
+                  <details><summary className="cursor-pointer text-xs underline">Upload / status</summary>
+                    <ActionForm action={uploadDocumentAction} className="mt-1 space-y-1">
+                      <input type="hidden" name="studentId" value={s.id} /><input type="hidden" name="kind" value={d.kind} />{d.kind === 'other' && d.id && <input type="hidden" name="slot" value={d.id.split(':').slice(2).join(':')} />}
+                      <input type="file" name="file" accept="application/pdf,image/jpeg,image/png" className="text-xs" />
+                      <select name="status" defaultValue={d.status} className="input py-1 text-xs">{DOC_STATUSES.map((x) => <option key={x}>{x}</option>)}</select>
+                      {d.kind === 'aadhaar' && <input name="aadhaarLast4" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} placeholder="Last 4 digits only" className="input py-1 text-xs" />}
+                      <Submit className="text-xs underline">Save</Submit>
+                    </ActionForm>
+                    {d.id && <ActionForm action={deleteDocumentAction} quiet><input type="hidden" name="docId" value={d.id} /><Submit className="text-xs text-maroon underline">Delete</Submit></ActionForm>}
+                  </details>
+                </td>}
+              </tr>
+            ))}</tbody>
+          </table>
+          {R.canEditSection(user, 'student') && (
+            <ActionForm action={uploadDocumentAction} className="mt-3 flex flex-wrap items-end gap-2 border-t border-line pt-3">
+              <input type="hidden" name="studentId" value={s.id} /><input type="hidden" name="kind" value="other" />
+              <label><span className="label">Add another document</span><input name="title" required placeholder="e.g. Caste certificate" className="input py-1.5" /></label>
+              <input type="file" name="file" accept="application/pdf,image/jpeg,image/png" className="text-xs" />
+              <select name="status" className="input py-1.5 text-sm">{DOC_STATUSES.map((x) => <option key={x}>{x}</option>)}</select>
+              <Submit className="btn-outline py-1.5 text-sm">Add</Submit>
+            </ActionForm>
+          )}
+          <p className="mt-2 text-xs text-muted">Files are kept in a private store and open through a 2-minute link. Aadhaar: only the uploaded copy and the last 4 digits; never the full number.</p>
+        </Panel>
+      )}
+
+      {tab === 'attendance' && <AttendanceTab att={att} attPct={attPct} studentId={s.id} canMark={R.canAttendance(user)} />}
+
+      {(tab === 'ipe' || tab === 'competitive') && (
+        <Panel title={tab === 'ipe' ? 'IPE results' : 'Competitive exam results'}>
+          {(tab === 'ipe' ? ipe : comp2).length === 0 ? <Empty>No results yet.</Empty> : (
+            <>
+              {tab === 'competitive' && <Trend points={comp2.map((r) => ({ label: r.exam?.name ?? r.r.examId, v: r.row?.pct ?? null }))} />}
+              <div className="overflow-x-auto"><table className="table-base text-xs" data-testid={`results-${tab}`}>
+                <thead><tr><th>Exam</th><th>Date</th><th>Maths</th><th>Physics</th><th>Chemistry</th><th>Botany</th><th>Zoology</th><th>Total</th><th>Max</th><th>%</th><th>Status</th><th>Rank</th><th>Remarks</th></tr></thead>
+                <tbody>{(tab === 'ipe' ? ipe : comp2).sort((a, b) => (a.exam?.date ?? '').localeCompare(b.exam?.date ?? '')).map((r) => <tr key={r.r.examId}><td>{r.exam?.name ?? r.r.examId}</td><td>{r.exam?.date ?? ''}</td>{(['Maths', 'Physics', 'Chemistry', 'Botany', 'Zoology'] as const).map((sub) => <td key={sub} className="font-mono">{r.r.marks[sub] ?? 'N/A'}</td>)}<td className="font-mono">{r.row?.total ?? '—'}</td><td className="font-mono">{r.row?.max ?? '—'}</td><td className="font-mono" data-testid={`pct-${r.r.examId}`}>{r.row?.pct ?? '—'}</td><td>{r.row?.status ?? ''}</td><td className="font-mono">{r.row?.rank ?? '—'}</td><td>{r.r.remarks ?? ''}</td></tr>)}</tbody>
+              </table></div>
+            </>
+          )}
+          {R.canMarks(user) && <p className="mt-2 text-xs"><Link href="/crm/students/marks" className="underline">Enter or change marks (marks grid)</Link></p>}
+        </Panel>
+      )}
+
+      {tab === 'history' && (
+        <Panel title="Change history">
+          {(await R.historyFor(s.id)).slice(0, 400).map((h, i) => (
+            <p key={i} className="border-b border-line py-1 text-xs"><span className="text-muted">{new Date(h.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })} · {h.by}</span> · <b>{h.action}</b> {h.section}.{h.field}: <span className="line-through opacity-60">{h.old ?? '—'}</span> → {h.new ?? '—'}</p>
+          ))}
+        </Panel>
+      )}
+
+      {tab === 'notes' && <LegacyPanels params={{ id: s.id }} />}
+      {tab === 'overview' && SECTION_DEFS.length === 0 && null}
+      {tab === 'attendance' && R.canAttendance(user) && (
+        <Panel title="Mark one day">
+          <ActionForm action={markAttendanceAction} className="flex flex-wrap items-end gap-2">
+            <label><span className="label">Date</span><input type="date" name="date" defaultValue={todayIST()} max={todayIST()} className="input" /></label>
+            <label><span className="label">Status</span><select name={`st:${s.id}`} className="input">{ATTENDANCE_STATUSES.map((x) => <option key={x}>{x}</option>)}</select></label>
+            <label><span className="label">Check-in</span><input type="time" name={`in:${s.id}`} className="input" /></label>
+            <label><span className="label">Check-out</span><input type="time" name={`out:${s.id}`} className="input" /></label>
+            <label><span className="label">Remarks</span><input name={`rm:${s.id}`} className="input" /></label>
+            <Submit className="btn-primary py-1.5 text-sm">Save</Submit>
+          </ActionForm>
+        </Panel>
+      )}
     </div>
+  );
+}
+
+function AttendanceTab({ att, attPct }: { att: { date: string; status: string; checkIn: string | null; checkOut: string | null; remarks: string | null; markedBy: string | null }[]; attPct: number | null; studentId: string; canMark: boolean }) {
+  const months = [...new Set(att.map((a) => a.date.slice(0, 7)))].sort().reverse();
+  const tone: Record<string, string> = { Present: 'bg-green-100 text-green-900', Absent: 'bg-maroon text-white', Late: 'bg-amber-100 text-amber-900', 'Half Day': 'bg-sky-100 text-sky-900' };
+  return (
+    <Panel title={`Attendance ${attPct === null ? '' : `· ${attPct}%`}`}>
+      {att.length === 0 ? <Empty>No attendance recorded yet.</Empty> : months.map((m) => {
+        const rows = att.filter((a) => a.date.startsWith(m));
+        const c = (st: string) => rows.filter((r) => r.status === st).length;
+        const pct = Math.round(((c('Present') + c('Late') + c('Half Day') * 0.5) / rows.length) * 1000) / 10;
+        return (
+          <div key={m} className="mb-3">
+            <p className="text-sm font-semibold">{new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' })} · {pct}% · {c('Present')} present · {c('Absent')} absent · {c('Late')} late · {c('Half Day')} half day</p>
+            <ul className="mt-1 grid grid-cols-7 gap-1 text-[11px] sm:grid-cols-10 lg:grid-cols-[repeat(16,minmax(0,1fr))]" aria-label={`Attendance ${m}`}>
+              {rows.map((r) => <li key={r.date} title={`${r.date}: ${r.status}${r.checkIn ? ` ${r.checkIn}–${r.checkOut ?? ''}` : ''}${r.remarks ? ` · ${r.remarks}` : ''}`} className={`rounded px-1 py-0.5 text-center ${tone[r.status] ?? 'bg-bg'}`}>{r.date.slice(8)} {r.status === 'Half Day' ? '½' : r.status[0]}</li>)}
+            </ul>
+          </div>
+        );
+      })}
+    </Panel>
+  );
+}
+
+/** Small inline SVG trend (percentage per exam). */
+function Trend({ points }: { points: { label: string; v: number | null }[] }) {
+  const pts = points.filter((p) => p.v !== null) as { label: string; v: number }[];
+  if (pts.length < 2) return null;
+  const W = 560, H = 140, pad = 24;
+  const x = (i: number) => pad + (i * (W - 2 * pad)) / (pts.length - 1), y = (v: number) => H - pad - (v / 100) * (H - 2 * pad);
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="mb-3 w-full max-w-xl" role="img" aria-label="Percentage trend across exams">
+      {[0, 50, 100].map((g) => <g key={g}><line x1={pad} x2={W - pad} y1={y(g)} y2={y(g)} stroke="currentColor" strokeOpacity="0.12" /><text x={2} y={y(g) + 4} fontSize="9" fill="currentColor" opacity="0.6">{g}%</text></g>)}
+      <polyline fill="none" stroke="#1D2A5E" strokeWidth="2" points={pts.map((p, i) => `${x(i)},${y(p.v)}`).join(' ')} className="dark:stroke-[#C9A24A]" />
+      {pts.map((p, i) => <g key={i}><circle cx={x(i)} cy={y(p.v)} r="3" fill="#C9A24A" /><text x={x(i)} y={y(p.v) - 7} fontSize="9" textAnchor="middle" fill="currentColor">{p.v}</text><text x={x(i)} y={H - 6} fontSize="8" textAnchor="middle" fill="currentColor" opacity="0.7">{p.label.replace(/^(Part|Cumulative) Test /, (m) => (m.startsWith('Part') ? 'PT ' : 'CT '))}</text></g>)}
+    </svg>
   );
 }

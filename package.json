@@ -9,6 +9,7 @@
     "start:local": "node scripts/start-local.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "import:students": "vite-node --config scripts/cli.vite.config.ts scripts/import-students.ts",
     "test:e2e": "playwright test",
     "qa:accounts": "node scripts/qa-accounts.mjs",
     "seed:demo": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/seed-demo.ts && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/seed-kb.ts",

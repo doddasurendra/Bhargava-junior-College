@@ -29,3 +29,7 @@ docs/brochure-source.pdf
 # Playwright output
 /test-results/
 /playwright-report/
+
+# never commit real student data
+seed/real-data/
+*.real.xlsx
