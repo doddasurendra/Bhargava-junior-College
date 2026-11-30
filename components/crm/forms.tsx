@@ -335,9 +335,31 @@ export function DevLoginForm({ staff, next }: { staff: { id: string; name: strin
 }
 
 export function PasswordLoginForm({ next }: { next?: string | null } = {}) {
+  // Chrome fills the saved *student* login (Register Number + password) into this staff form. Detect it, clear
+  // both boxes and say what to type instead (checked for a few seconds after load: autofill arrives late).
+  const [autofilled, setAutofilled] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const check = () => {
+      const email = box.current?.querySelector<HTMLInputElement>('input[name="email"]');
+      const pw = box.current?.querySelector<HTMLInputElement>('input[name="password"]');
+      if (email && /^\s*bjc-?\d{4}/i.test(email.value)) {
+        email.value = '';
+        if (pw) pw.value = '';
+        setAutofilled(true);
+        email.focus();
+      }
+    };
+    check();
+    const id = window.setInterval(check, 300);
+    const stop = window.setTimeout(() => window.clearInterval(id), 6000);
+    return () => { window.clearInterval(id); window.clearTimeout(stop); };
+  }, []);
   return (
+    <div ref={box}>
     <ActionForm action={loginPasswordAction} reset={false}>
       {next && <input type="hidden" name="next" value={next} />}
+      {autofilled && <p role="status" data-testid="autofill-cleared" className="rounded-lg bg-gold-100/70 px-3 py-2 text-sm text-heading dark:bg-gold/10">Your browser filled in a <b>student</b> login (Register Number). This page is for staff: type your <b>staff email</b> and password.</p>}
       <label className="block">
         <span className={lbl}>Email</span>
         {/* text, not type=email: a browser-filled Register Number must reach the server and get a clear message instead of a silent block; "section-staff" keeps Chrome's saved staff and student logins apart */}
@@ -349,6 +371,7 @@ export function PasswordLoginForm({ next }: { next?: string | null } = {}) {
       </label>
       <Submit className="btn-primary w-full py-3">Sign in</Submit>
     </ActionForm>
+    </div>
   );
 }
 
