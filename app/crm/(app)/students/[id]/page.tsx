@@ -12,6 +12,10 @@ import { DOC_KINDS, DOC_LABELS } from '@/lib/studentRecords/collections';
 import { ATTENDANCE_STATUSES, DOC_STATUSES, FEE_COMPONENTS, labelOf, PAYMENT_MODES, SECTION, SECTION_DEFS, TERMS, type TabKey } from '@/lib/studentRecords/fields';
 import * as R from '@/lib/studentRecords/service';
 import { LegacyPanels } from './LegacyPanels';
+import { LiveRefresh } from '@/components/LiveRefresh';
+import { ApprovalBadge } from '@/components/crm/recordBits';
+import { approveAction, decideConcessionAction, requestConcessionAction } from '@/app/crm/records-actions';
+import { canDecideConcession, canRequestConcession, concessionsFor } from '@/lib/studentRecords/extras';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Student 360°' };
@@ -40,6 +44,7 @@ export default async function Student360({ params, searchParams }: { params: { i
   const attPct = att.length ? Math.round((present / att.length) * 1000) / 10 : null;
   const ipe = rec.results.filter((r) => r.exam?.kind === 'IPE'), comp2 = rec.results.filter((r) => r.exam?.kind !== 'IPE');
   const photo = rec.documents.find((d) => d.kind === 'photo' && d.path);
+  const concessions = tab === 'fees' ? await concessionsFor(s.id) : [];
 
   return (
     <div className="space-y-4">
@@ -50,16 +55,22 @@ export default async function Student360({ params, searchParams }: { params: { i
           <div>
             <h1 className="font-display text-3xl text-heading" data-testid="s360-name">{s.fullName}{s.isTest && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 align-middle text-[11px] font-semibold uppercase text-amber-900">test</span>}</h1>
             <p className="text-sm text-muted"><span className="font-mono" data-testid="s360-id">{s.collegeId}</span> · App. {s.applicationNo ?? '—'} · {fmtValue(undefined, p.class?.cls)} {fmtValue(undefined, p.class?.stream)} · Sec {fmtValue(undefined, p.class?.section)} · {fmtValue(undefined, p.class?.campus ?? p.admission?.campus)} · {fmtValue(undefined, p.admission?.studentStatus)}</p>
+            <p className="mt-1"><ApprovalBadge status={s.approval} />{s.approvedAt && <span className="ml-2 text-xs text-muted">{s.approval === 'approved' ? 'approved' : s.approval} {new Date(s.approvedAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}{s.approvalNote ? ` · ${s.approvalNote}` : ''}</span>}</p>
             <p className="text-xs text-muted">Last updated {new Date(s.updatedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })} · record {comp.pct}% complete</p>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-start gap-2" data-testid="s360-actions">
+          {R.canApprove(user) && s.approval !== 'approved' && <ActionForm action={approveAction} quiet className="inline"><input type="hidden" name="studentId" value={s.id} /><input type="hidden" name="status" value="approved" /><Submit className="rounded-lg bg-green-700 px-3 py-1.5 text-sm font-semibold text-white hover:bg-green-800">Approve</Submit></ActionForm>}
+          {R.canApprove(user) && s.approval !== 'rejected' && <details className="relative"><summary className="btn-outline cursor-pointer py-1.5 text-sm text-maroon">Reject…</summary><ActionForm action={approveAction} className="absolute right-0 z-20 mt-1 w-64 space-y-2 rounded-xl border border-line bg-surface p-3 shadow"><input type="hidden" name="studentId" value={s.id} /><input type="hidden" name="status" value="rejected" /><input name="note" required placeholder="Reason" className="input py-1 text-sm" /><Submit className="btn-outline py-1 text-sm text-maroon">Reject record</Submit></ActionForm></details>}
+          {R.canEditSection(user, 'student') && <Link href={`${base}?tab=personal&edit=student`} className="btn-primary py-1.5 text-sm" data-testid="s360-edit">Edit / Update</Link>}
+          {R.canDelete(user) && <Link href={`${base}#delete`} className="btn-outline py-1.5 text-sm text-maroon">Delete</Link>}
           <a href={`/api/crm/students/${s.collegeId}/pdf`} className="btn-outline py-1.5 text-sm">Print record (PDF)</a>
           <a href={`/api/crm/students/id-cards?ids=${s.id}`} className="btn-outline py-1.5 text-sm">ID card</a>
           <a href={`/api/crm/students/export?ids=${s.id}`} className="btn-outline py-1.5 text-sm">Excel</a>
         </div>
       </div>
 
+      {!searchParams.edit && <LiveRefresh seconds={30} />}
       <nav role="tablist" aria-label="Student record" className="flex flex-wrap gap-1 border-b border-line" data-testid="s360-tabs">
         {tabs.map((t) => <Link key={t} role="tab" aria-selected={t === tab} href={`${base}?tab=${t}`} className={`rounded-t-lg px-3 py-1.5 text-sm ${t === tab ? 'bg-navy text-white dark:bg-gold dark:text-navy' : 'text-muted hover:text-heading'}`}>{TAB_LABELS[t]}</Link>)}
       </nav>
@@ -105,7 +116,7 @@ export default async function Student360({ params, searchParams }: { params: { i
             </Panel>
           )}
           {R.canDelete(user) && (
-            <Panel title="Delete student">
+            <div id="delete"><Panel title="Delete student">
               <p className="mb-2 text-xs text-muted">Moves the record to the Recycle Bin for 30 days (restore any time). Type the Student ID to confirm.</p>
               <ActionForm action={softDeleteAction} className="space-y-2">
                 <input type="hidden" name="studentId" value={s.id} />
@@ -113,7 +124,7 @@ export default async function Student360({ params, searchParams }: { params: { i
                 <input name="reason" placeholder="Reason (optional)" className="input" />
                 <Submit className="btn-outline py-1.5 text-sm text-maroon">Move to Recycle Bin</Submit>
               </ActionForm>
-            </Panel>
+            </Panel></div>
           )}
         </div>
       )}
@@ -123,7 +134,7 @@ export default async function Student360({ params, searchParams }: { params: { i
         const editing = searchParams.edit === sec && editable;
         const locked = sec === 'hostel' ? SECTION.hostel.fields.filter((f) => !R.canEditSection(user, 'hostel', f.key)).map((f) => f.key) : [];
         return (
-          <Panel key={sec} title={labelOf(SECTION[sec], lang)} actions={editable && !editing ? <Link href={`${base}?tab=${tab}&edit=${sec}`} className="text-sm underline" data-testid={`edit-${sec}`}>Edit</Link> : undefined}>
+          <Panel key={sec} title={labelOf(SECTION[sec], lang)} actions={editable && !editing ? <Link href={`${base}?tab=${tab}&edit=${sec}`} className="rounded-lg border border-navy px-2.5 py-1 text-sm font-semibold text-navy hover:bg-navy hover:text-white dark:border-gold dark:text-gold" data-testid={`edit-${sec}`}>Edit</Link> : undefined}>
             {editing ? (
               <ActionForm action={saveSectionAction} reset={false} className="space-y-3">
                 <input type="hidden" name="studentId" value={s.id} /><input type="hidden" name="section" value={sec} />
@@ -167,6 +178,18 @@ export default async function Student360({ params, searchParams }: { params: { i
                 <div className="sm:col-span-4"><Submit className="btn-primary py-1.5 text-sm">Add payment + receipt</Submit></div>
               </ActionForm>
             )}
+          </Panel>
+          <Panel title="Concessions">
+            {concessions.length === 0 ? <Empty>No concession requests.</Empty> : <ul className="mb-2 space-y-1 text-sm" data-testid="concessions">{concessions.map((c) => <li key={c.id} className="flex flex-wrap justify-between gap-2"><span>₹{c.amount.toLocaleString('en-IN')} · {c.reason} <span className="text-xs text-muted">({c.requestedBy}, {c.at.slice(0, 10)})</span></span><span className="flex items-center gap-2"><b className="capitalize">{c.status}</b>{c.decidedBy && <span className="text-xs text-muted">by {c.decidedBy}</span>}{c.status === 'pending' && canDecideConcession(user) && <><ActionForm action={decideConcessionAction} quiet><input type="hidden" name="id" value={c.id} /><input type="hidden" name="approve" value="1" /><Submit className="rounded bg-green-700 px-2 py-0.5 text-xs font-semibold text-white">Approve</Submit></ActionForm><ActionForm action={decideConcessionAction} quiet><input type="hidden" name="id" value={c.id} /><input type="hidden" name="approve" value="0" /><Submit className="text-xs text-maroon underline">Reject</Submit></ActionForm></>}</span></li>)}</ul>}
+            {canRequestConcession(user) && (
+              <ActionForm action={requestConcessionAction} className="flex flex-wrap items-end gap-2 border-t border-line pt-2">
+                <input type="hidden" name="studentId" value={s.id} />
+                <label><span className="label">Concession (₹)</span><input name="amount" inputMode="numeric" required className="input py-1.5 font-mono" /></label>
+                <label className="min-w-[16rem] flex-1"><span className="label">Reason</span><input name="reason" required minLength={5} placeholder="BSAT rank, sibling, financial need…" className="input py-1.5" /></label>
+                <Submit className="btn-outline py-1.5 text-sm">Request concession</Submit>
+              </ActionForm>
+            )}
+            <p className="mt-1 text-xs text-muted">Requests go to the Principal or Management (Chairman / Director). On approval the concession is added to the fee structure and the fee summary updates.</p>
           </Panel>
           {(user.roles.includes('accounts') || user.roles.includes('super_admin')) && (
             <Panel title="Term due dates (Accounts settings)">

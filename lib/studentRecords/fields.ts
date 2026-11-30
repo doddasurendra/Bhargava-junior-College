@@ -192,8 +192,8 @@ export type Profile = Record<string, Record<string, string | number | null>>;
 
 /** Section edit rights (§3 table). Super Admin and Developer edit everything. */
 export const SECTION_EDITORS: Record<string, readonly string[]> = {
-  student: ['admin_office'], father: ['admin_office'], mother: ['admin_office'], guardian: ['admin_office'], emergency: ['admin_office'], address: ['admin_office'],
-  ssc: ['admin_office'], admission: ['admin_office'], bsat: ['admin_office'], class: ['admin_office', 'academic_coordinator', 'principal'], consent: ['admin_office'],
+  student: ['admin_office', 'admission_office'], father: ['admin_office', 'admission_office'], mother: ['admin_office', 'admission_office'], guardian: ['admin_office', 'admission_office'], emergency: ['admin_office', 'admission_office'], address: ['admin_office', 'admission_office'],
+  ssc: ['admin_office', 'admission_office'], admission: ['admin_office', 'admission_office'], bsat: ['admin_office', 'admission_office'], class: ['admin_office', 'admission_office', 'academic_coordinator', 'principal'], consent: ['admin_office', 'admission_office'],
   hostel: ['admin_office', 'hostel_warden', 'transport_incharge'], fee: ['accounts'], entrance: ['admin_office', 'academic_coordinator'],
   medical: ['admin_office', 'principal', 'hostel_warden', 'student_counsellor'],
 };

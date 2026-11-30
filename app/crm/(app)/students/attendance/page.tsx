@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { ActionForm, Submit } from '@/components/crm/forms';
 import { MarkAllButton } from '@/components/crm/records';
 import { Empty, Panel } from '@/components/crm/ui';
-import { markAttendanceAction } from '@/app/crm/records-actions';
+import { biometricAction, markAttendanceAction } from '@/app/crm/records-actions';
 import { requireStaff } from '@/lib/crm/auth';
 import { todayIST } from '@/lib/dates';
 import { getRecordStore } from '@/lib/records';
@@ -47,6 +47,15 @@ export default async function AttendancePage({ searchParams: sp }: { searchParam
         <button className="btn-primary py-2 text-sm">Open</button>
         <a className="btn-outline py-2 text-sm" href={`/api/crm/students/attendance-report?month=${month}&${new URLSearchParams(Object.entries(sp).filter(([k, v]) => v && ['campus', 'cls', 'stream', 'section'].includes(k)) as [string, string][])}`}>Monthly report (Excel)</a>
       </form>
+      <details className="rounded-2xl border border-line bg-surface p-3" data-testid="biometric"><summary className="cursor-pointer text-sm font-semibold">Import biometric CSV</summary>
+        <ActionForm action={biometricAction} className="mt-2 flex flex-wrap items-end gap-2">
+          <input type="file" name="file" accept=".csv,text/csv" required className="text-sm" />
+          <label><span className="label">Late after</span><input type="time" name="late" defaultValue="08:45" className="input py-1.5" /></label>
+          <label><span className="label">Half day if out before</span><input type="time" name="half" defaultValue="13:00" className="input py-1.5" /></label>
+          <Submit className="btn-outline py-1.5 text-sm">Import</Submit>
+        </ActionForm>
+        <p className="mt-1 text-xs text-muted">Columns: Register Number, Date (YYYY-MM-DD or DD/MM/YYYY), Check-In, Check-Out. No check-in = Absent (parents alerted).</p>
+      </details>
       {!chosen ? <Empty>Choose a campus, class or section to mark attendance ({all.length} students you can mark).</Empty> : inSection.length === 0 ? <Empty>No students in this section.</Empty> : (
         <Panel title={`${inSection.length} students · ${date}`}>
           <ActionForm action={markAttendanceAction} reset={false} className="space-y-2">

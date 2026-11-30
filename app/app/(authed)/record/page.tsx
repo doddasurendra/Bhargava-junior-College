@@ -1,4 +1,5 @@
 import { CorrectionForm } from '@/components/app/RecordForms';
+import { LiveRefresh } from '@/components/LiveRefresh';
 import { requireEnrolled } from '@/lib/app/portal';
 import { getRecordStore } from '@/lib/records';
 import { isNA } from '@/lib/studentRecords/calc';
@@ -39,6 +40,7 @@ export default async function RecordPage() {
 
   return (
     <div className="space-y-4" data-testid="app-record">
+      <LiveRefresh seconds={30} />
       <header>
         <h1 className="font-display text-2xl text-heading">{parent ? `${s.fullName.split(' ')[0]}'s record` : 'My record'}</h1>
         <p className="text-sm text-muted"><span className="font-mono">{s.collegeId}</span> · {show(pr.class?.cls)} {show(pr.class?.stream)} · Section {show(pr.class?.section)} · {show(pr.class?.campus)}</p>

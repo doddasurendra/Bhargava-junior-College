@@ -129,6 +129,9 @@ export default async function CrmShell({ children }: { children: ReactNode }) {
             <form action={logoutAction} className="lg:hidden">
               <button className="text-xs underline">Sign out</button>
             </form>
+            <form action="/crm/search" method="get" role="search" className="hidden sm:block" data-testid="global-search">
+              <input name="q" placeholder="Search students…" aria-label="Search everywhere" className="w-44 rounded-lg border border-white/30 bg-white/10 px-2 py-1 text-xs text-white placeholder:text-white/60 focus:bg-white focus:text-navy" />
+            </form>
             <LangSwitch current={getLang()} label={getLang() === 'en' ? 'Language of the staff screens' : translate(dictFor(getLang() as 'te'), 'Language of the staff screens') ?? 'Language'} tone="light" />
             <ThemeToggle />
           </div>

@@ -158,3 +158,53 @@ export async function importAction(_: ImportState, fd: FormData): Promise<Import
     return { error: `Import failed: ${(e as Error).message?.slice(0, 200) ?? 'unknown error'}` };
   }
 }
+
+// ---------------------------------------------------------------- approval (admin office / admission office)
+export const approveAction = async (_: ActionState, fd: FormData) => run(async () => {
+  const u = await requireStaff();
+  const status = s(fd, 'status') === 'rejected' ? 'rejected' : s(fd, 'status') === 'pending' ? 'pending' : 'approved';
+  const ids = await approvalIds(fd);
+  const n = await R.setApproval(u, ids, status, s(fd, 'note') || null);
+  return `${n} student record${n === 1 ? '' : 's'} ${status === 'approved' ? 'approved' : status === 'rejected' ? 'rejected' : 'sent back for approval'}.`;
+});
+
+// ---------------------------------------------------------------- concessions, biometric attendance
+export const requestConcessionAction = async (_: ActionState, fd: FormData) => run(async () => {
+  const { requestConcession } = await import('@/lib/studentRecords/extras');
+  await requestConcession(await requireStaff(), s(fd, 'studentId'), num(s(fd, 'amount')) ?? 0, s(fd, 'reason'));
+  return 'Concession request sent to the Principal / Management for approval.';
+});
+export const decideConcessionAction = async (_: ActionState, fd: FormData) => run(async () => {
+  const { decideConcession } = await import('@/lib/studentRecords/extras');
+  const yes = s(fd, 'approve') === '1';
+  await decideConcession(await requireStaff(), s(fd, 'id'), yes, s(fd, 'note') || null);
+  return yes ? 'Concession approved; the fee structure and fee summary are updated.' : 'Concession rejected.';
+});
+export const biometricAction = async (_: ActionState, fd: FormData) => run(async () => {
+  const { importBiometric } = await import('@/lib/studentRecords/extras');
+  const f = fd.get('file');
+  if (!(f instanceof File) || !f.size) throw new R.RecordsError('Choose the CSV file from the biometric machine.');
+  if (f.size > 3 * 1024 * 1024) throw new R.RecordsError('The file is larger than 3 MB.');
+  const r = await importBiometric(await requireStaff(), await f.text(), { lateAfter: s(fd, 'late') || '08:45', halfDayBefore: s(fd, 'half') || '13:00' });
+  return `Biometric import: ${r.saved} marks over ${r.days} day${r.days === 1 ? '' : 's'}${r.alerted ? `, ${r.alerted} absence alerts` : ''}${r.errors.length ? `. Skipped ${r.errors.length}: ${r.errors.slice(0, 3).join('; ')}` : ''}.`;
+}, '/crm/students/attendance');
+/** One row (studentId) wins over the ticked boxes; all=1 means every pending record. */
+async function approvalIds(fd: FormData) {
+  if (s(fd, 'all') === '1') return R.pendingApprovalIds();
+  if (s(fd, 'studentId')) return [s(fd, 'studentId')];
+  return fd.getAll('ids').map(String).filter(Boolean);
+}
+/** Button form action (inside the Students table form): approve / reject, then back to the list with a message. */
+export async function approveFormAction(fd: FormData) {
+  const u = await requireStaff();
+  const status = s(fd, 'status') === 'rejected' ? 'rejected' : 'approved';
+  let msg: string;
+  try {
+    const n = await R.setApproval(u, await approvalIds(fd), status, s(fd, 'note') || (status === 'rejected' ? 'Rejected from the list' : null));
+    msg = `${n} record${n === 1 ? '' : 's'} ${status}`;
+  } catch (e) {
+    msg = e instanceof R.RecordsError ? e.message : 'Could not save. Try again.';
+  }
+  const back = s(fd, 'back').startsWith('/crm/students') ? s(fd, 'back') : '/crm/students';
+  redirect(`${back}${back.includes('?') ? '&' : '?'}msg=${encodeURIComponent(msg)}`);
+}

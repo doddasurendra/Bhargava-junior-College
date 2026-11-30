@@ -2,7 +2,10 @@ import Link from 'next/link';
 import { ActionForm, Submit } from '@/components/crm/forms';
 import { CheckAll } from '@/components/crm/records';
 import { Empty } from '@/components/crm/ui';
-import { bulkClassAction, saveViewAction } from '@/app/crm/records-actions';
+import { approveFormAction, bulkClassAction, saveViewAction } from '@/app/crm/records-actions';
+import { LiveRefresh } from '@/components/LiveRefresh';
+import { ApprovalBadge, ConcessionQueue } from '@/components/crm/recordBits';
+import { canDecideConcession, concessionsFor, staleDocumentCount } from '@/lib/studentRecords/extras';
 import { requireStaff } from '@/lib/crm/auth';
 import { todayIST } from '@/lib/dates';
 import { getRecordStore } from '@/lib/records';
@@ -52,6 +55,7 @@ export default async function StudentsPage({ searchParams: sp }: { searchParams:
     if (sp.fee && f?.status !== sp.fee) return false;
     if (sp.test === '1' && !s.isTest) return false;
     if (sp.test === '0' && s.isTest) return false;
+    if (sp.approval && s.approval !== sp.approval) return false;
     if (!q) return true;
     const phones = [p.student?.mobile, p.father?.mobile, p.mother?.mobile, p.guardian?.mobile].map((x) => normPhone(x));
     return [s.fullName, s.collegeId ?? '', s.applicationNo ?? ''].some((x) => x.toLowerCase().includes(q)) || (qPhone.length >= 4 && phones.some((x) => x.includes(qPhone)));
@@ -83,6 +87,10 @@ export default async function StudentsPage({ searchParams: sp }: { searchParams:
   const sel = 'input py-2 text-sm';
   const opts = (name: string, label: string, list: readonly string[]) => <select name={name} defaultValue={sp[name] ?? ''} aria-label={label} className={sel}><option value="">{label}: all</option>{list.map((x) => <option key={x}>{x}</option>)}</select>;
   const exportIds = filtered.map((r) => r.s.id).join(',');
+  const approver = R.canApprove(user);
+  const pendingCount = readable.filter((x) => x.approval === 'pending').length;
+  const decider = canDecideConcession(user);
+  const [staleDocs, concessions] = await Promise.all([R.canImport(user) ? staleDocumentCount() : Promise.resolve(0), decider ? concessionsFor() : Promise.resolve([])]);
 
   return (
     <div className="space-y-4">
@@ -101,8 +109,14 @@ export default async function StudentsPage({ searchParams: sp }: { searchParams:
           {R.canMarks(user) && <Link href="/crm/students/marks" className="btn-outline py-1.5">Marks</Link>}
           {R.canImport(user) && <Link href="/crm/students/checks" className="btn-outline py-1.5">Data checks</Link>}
           {R.canDelete(user) && <Link href="/crm/students/bin" className="btn-outline py-1.5">Recycle Bin</Link>}
+          <Link href="/crm/students/hostel" className="btn-outline py-1.5">Hostel beds</Link>
         </div>
       </div>
+      <LiveRefresh seconds={30} />
+      {sp.msg && <p role="status" data-testid="list-msg" className="rounded-xl bg-green-50 px-3 py-2 text-sm font-semibold text-green-900 dark:bg-green-950/40 dark:text-green-200">{sp.msg}</p>}
+      {approver && pendingCount > 0 && <p className="rounded-xl border border-gold bg-gold-100/60 px-3 py-2 text-sm dark:bg-gold/10" data-testid="pending-banner"><b>{pendingCount}</b> student record{pendingCount === 1 ? '' : 's'} waiting for approval. <Link href="/crm/students?approval=pending" className="underline">Show them</Link></p>}
+      {R.canImport(user) && staleDocs > 0 && <p className="rounded-xl border border-line bg-surface px-3 py-2 text-sm">{staleDocs} document{staleDocs === 1 ? '' : 's'} pending verification for more than 7 days. <Link href="/crm/students/checks" className="underline">Data checks</Link></p>}
+      {decider && concessions.length > 0 && <ConcessionQueue rows={concessions} names={new Map(all.map((x) => [x.id, `${x.collegeId} · ${x.fullName}`]))} />}
       {office && <details className="rounded-2xl border border-line bg-surface p-3"><summary className="cursor-pointer text-sm font-semibold">Student sign-ups and older import tools</summary><SignupTools user={user} view={sp.view ?? 'pending'} /></details>}
 
       <form method="get" className="flex flex-wrap items-end gap-2" role="search">
@@ -111,6 +125,7 @@ export default async function StudentsPage({ searchParams: sp }: { searchParams:
         <select name="stay" defaultValue={sp.stay ?? ''} aria-label="Stay" className={sel}><option value="">Hostel / day: all</option><option value="hostel">Hostel</option><option value="day">Day scholar</option></select>
         {fees && <select name="fee" defaultValue={sp.fee ?? ''} aria-label="Fee status" className={sel}><option value="">Fee status: all</option>{['Paid', 'Partially Paid', 'Overdue', 'Not Paid'].map((x) => <option key={x}>{x}</option>)}</select>}
         <select name="test" defaultValue={sp.test ?? ''} aria-label="Test data" className={sel}><option value="">Real + test</option><option value="0">Real only</option><option value="1">Test only</option></select>
+        <select name="approval" defaultValue={sp.approval ?? ''} aria-label="Approval" className={sel} data-testid="approval-filter"><option value="">Approval: all</option><option value="pending">Pending approval</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select>
         <details className="relative"><summary className="btn-outline cursor-pointer py-2 text-sm">Columns</summary>
           <div className="absolute z-20 mt-1 grid w-56 gap-1 rounded-xl border border-line bg-surface p-2 text-sm shadow">{(Object.keys(COLUMNS) as Col[]).filter((c) => fees || !['fee', 'pending'].includes(c)).map((c) => <label key={c} className="flex gap-2"><input type="checkbox" name="colsel" value={c} defaultChecked={cols.includes(c)} className="accent-maroon" />{COLUMNS[c]}</label>)}</div>
         </details>
@@ -127,19 +142,36 @@ export default async function StudentsPage({ searchParams: sp }: { searchParams:
         <ActionForm action={bulkClassAction} reset={false} className="space-y-2">
           <div className="overflow-x-auto rounded-2xl border border-line bg-surface">
             <table className="table-base min-w-[900px] text-[13px]" data-testid="students-table">
-              <thead><tr><th><CheckAll /></th><th>Register No.</th><th>Student</th>{cols.map((c) => <th key={c}>{COLUMNS[c]}</th>)}</tr></thead>
+              <thead><tr><th><CheckAll /></th><th>Register No.</th><th>Student</th><th>Approval</th>{cols.map((c) => <th key={c}>{COLUMNS[c]}</th>)}<th>Actions</th></tr></thead>
               <tbody>
                 {shown.map((r) => (
                   <tr key={r.s.id}>
                     <td><input type="checkbox" name="ids" value={r.s.id} className="h-4 w-4 accent-maroon" aria-label={`Select ${r.s.fullName}`} /></td>
                     <td><Link href={`/crm/students/${r.s.collegeId}`} className="font-mono font-semibold text-heading underline-offset-2 hover:underline" data-testid="reg-link">{r.s.collegeId}</Link></td>
                     <td>{r.s.fullName}{r.s.isTest && <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-900">test</span>}</td>
+                    <td><ApprovalBadge status={r.s.approval} /></td>
                     {cols.map((c) => <td key={c}>{cell(c, r)}</td>)}
+                    <td className="whitespace-nowrap" data-testid="row-actions">
+                      <Link href={`/crm/students/${r.s.collegeId}`} className="mr-1 rounded border border-line px-1.5 py-0.5 text-xs hover:bg-bg">View</Link>
+                      {R.canEditSection(user, 'student') && <Link href={`/crm/students/${r.s.collegeId}?tab=personal&edit=student`} className="mr-1 rounded border border-line px-1.5 py-0.5 text-xs hover:bg-bg">Edit</Link>}
+                      {approver && r.s.approval !== 'approved' && <button type="submit" formAction={approveFormAction} name="studentId" value={r.s.id} className="mr-1 rounded bg-green-700 px-1.5 py-0.5 text-xs font-semibold text-white hover:bg-green-800" data-testid="row-approve">Approve</button>}
+                      {R.canDelete(user) && <Link href={`/crm/students/${r.s.collegeId}#delete`} className="rounded border border-maroon px-1.5 py-0.5 text-xs text-maroon hover:bg-maroon hover:text-white dark:border-gold dark:text-gold">Delete</Link>}
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          <input type="hidden" name="back" value={`/crm/students${qs({ msg: undefined })}`} />
+          {approver && (
+            <div className="flex flex-wrap items-end gap-2 rounded-2xl border border-green-700/40 bg-green-50/60 p-3 text-sm dark:bg-green-950/20" data-testid="approval-bar">
+              <span className="font-semibold">Approval:</span>
+              <button type="submit" formAction={approveFormAction} name="status" value="approved" className="rounded-lg bg-green-700 px-3 py-1.5 font-semibold text-white hover:bg-green-800" data-testid="approve-ticked">Approve ticked</button>
+              <label><span className="label">Reason (to reject)</span><input name="note" className="input py-1.5" /></label>
+              <button type="submit" formAction={approveFormAction} name="status" value="rejected" className="btn-outline py-1.5 text-sm text-maroon">Reject ticked</button>
+              {pendingCount > 0 && <button type="submit" formAction={approveFormAction} name="all" value="1" className="rounded-lg border-2 border-green-700 px-3 py-1.5 font-semibold text-green-800 hover:bg-green-700 hover:text-white dark:text-green-300" data-testid="approve-all">Approve all pending ({pendingCount})</button>}
+            </div>
+          )}
           {R.canEditSection(user, 'class') && (
             <div className="flex flex-wrap items-end gap-2 rounded-2xl border border-line bg-surface p-3 text-sm">
               <span className="font-semibold">Bulk update ticked students:</span>

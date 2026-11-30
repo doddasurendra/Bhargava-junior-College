@@ -33,8 +33,9 @@ export const recordsAvailable = () => usingSupabase() && !!process.env.SUPABASE_
 export interface StudentRec {
   id: string; leadId: string; collegeId: string | null; applicationNo: string | null; fullName: string; dob: string; gender: string; program: string; stay: string;
   guardianName: string; guardianPhone: string; loginPhone: string | null; profile: Profile; isTest: boolean; createdAt: string; updatedAt: string; updatedBy: string | null; deletedAt: string | null; deletedBy: string | null; deleteReason: string | null;
+  approval: 'pending' | 'approved' | 'rejected'; approvedBy: string | null; approvedAt: string | null; approvalNote: string | null;
 }
-const toRec = (r: Row): StudentRec => ({ id: r.id, leadId: r.lead_id, collegeId: r.college_id, applicationNo: r.application_no, fullName: r.full_name, dob: r.dob, gender: r.gender, program: r.program, stay: r.stay, guardianName: r.guardian_name, guardianPhone: r.guardian_phone, loginPhone: r.login_phone, profile: r.profile ?? {}, isTest: !!r.is_test, createdAt: r.created_at, updatedAt: r.updated_at, updatedBy: r.updated_by, deletedAt: r.deleted_at, deletedBy: r.deleted_by, deleteReason: r.delete_reason });
+const toRec = (r: Row): StudentRec => ({ id: r.id, leadId: r.lead_id, collegeId: r.college_id, applicationNo: r.application_no, fullName: r.full_name, dob: r.dob, gender: r.gender, program: r.program, stay: r.stay, guardianName: r.guardian_name, guardianPhone: r.guardian_phone, loginPhone: r.login_phone, profile: r.profile ?? {}, isTest: !!r.is_test, createdAt: r.created_at, updatedAt: r.updated_at, updatedBy: r.updated_by, deletedAt: r.deleted_at, deletedBy: r.deleted_by, deleteReason: r.delete_reason, approval: r.approval_status ?? 'approved', approvedBy: r.approved_by ?? null, approvedAt: r.approved_at ?? null, approvalNote: r.approval_note ?? null });
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const local10 = (p: string | null | undefined) => (p ? p.replace(/^\+91/, '') : null);
 
@@ -85,7 +86,7 @@ export function tabsFor(u: Staff): TabKey[] {
   if (r === 'hostel_warden') return ['overview', 'hostel', 'medical'];
   if (r === 'transport_incharge') return ['overview', 'hostel'];
   if (r === 'student_counsellor') return ['overview', 'medical'];
-  if (r === 'admission_office') return ['overview', 'personal', 'admission', 'documents'];
+  if (r === 'admission_office') return ['overview', 'personal', 'address', 'school', 'admission', 'class', 'hostel', 'documents', 'entrance', 'history'];
   if (['telecaller', 'admission_counsellor', 'admission_manager'].includes(r)) return ['overview', 'admission'];
   return ['overview'];
 }
@@ -103,9 +104,30 @@ export const canAttendance = (u: Staff) => can(u, 'attendance.mark') || isSuper(
 export const canMarks = (u: Staff) => can(u, 'tests.manage') || isSuper(u);
 export const canPayments = (u: Staff) => can(u, 'payment.record') && (roleIs(u, 'accounts') || isSuper(u));
 export const canApprovePayment = (u: Staff) => can(u, 'payment.approve') || isSuper(u);
-export const canDelete = (u: Staff) => isSuper(u) || roleIs(u, 'admin_office');
+export const canDelete = (u: Staff) => isSuper(u) || roleIs(u, 'admin_office', 'admission_office');
 export const canPurge = (u: Staff) => isSuper(u);
-export const canImport = (u: Staff) => isSuper(u) || roleIs(u, 'admin_office');
+export const canImport = (u: Staff) => isSuper(u) || roleIs(u, 'admin_office', 'admission_office');
+/** Approve / reject imported and hand-entered records: the admin office and the admission office. */
+export const canApprove = (u: Staff) => isSuper(u) || roleIs(u, 'admin_office', 'admission_office');
+
+export async function setApproval(u: Staff, studentIds: string[], status: 'approved' | 'rejected' | 'pending', note: string | null = null) {
+  if (!canApprove(u)) throw new RecordsError('Only the admin office or the admission office approves student records.');
+  if (!studentIds.length) throw new RecordsError('Tick at least one student.');
+  if (status === 'rejected' && !(note && note.trim().length >= 3)) throw new RecordsError('Give the reason for rejecting.');
+  const at = now();
+  let n = 0;
+  for (let i = 0; i < studentIds.length; i += 200) {
+    const ids = studentIds.slice(i, i + 200);
+    const rows = ok(await sb().from('students').update({ approval_status: status, approved_by: status === 'pending' ? null : u.id, approved_at: status === 'pending' ? null : at, approval_note: note?.trim().slice(0, 300) || null }).in('id', ids).is('deleted_at', null).select('id')) as Row[];
+    n += rows.length;
+    await srHistory.putMany(st(), rows.map((r, j) => ({ id: `${r.id}:${at}:approval:${j}`, data: { studentId: r.id, section: 'approval', field: 'status', action: 'update' as const, old: null, new: `${status}${note ? `: ${note}` : ''}`, by: u.fullName, byId: u.id, at } })));
+  }
+  try { revalidatePath('/crm/students'); } catch { /* CLI */ }
+  return n;
+}
+export async function pendingApprovalIds() {
+  return ((ok(await sb().from('students').select('id').eq('approval_status', 'pending').is('deleted_at', null)) as Row[]) ?? []).map((r) => r.id as string);
+}
 
 /** Faculty / class teachers: only students of their own sections (legacy batches or the class teacher named on the record). */
 export async function canReadStudent(u: Staff, s: StudentRec): Promise<boolean> {
@@ -293,7 +315,8 @@ export async function syncGuardians(u: Staff | null, s: StudentRec) {
 export async function suggestNextId(track: 'JEE' | 'NEET', year = '2027') {
   const prefix = `BJC-${year}-${track}-`;
   const rows = ok(await sb().from('students').select('college_id').like('college_id', `${prefix}%`)) as Row[];
-  const max = rows.reduce((m, r) => Math.max(m, Number(String(r.college_id).slice(prefix.length)) || 0), 0);
+  // 9000+ numbers are QA / test series: the next real number follows the highest below 9000
+  const max = rows.reduce((m, r) => { const n = Number(String(r.college_id).slice(prefix.length)) || 0; return n < 9000 ? Math.max(m, n) : m; }, 0);
   return `${prefix}${String(max + 1).padStart(4, '0')}`;
 }
 export async function createStudent(u: Staff, sections: Record<string, Record<string, unknown>>, o: { isTest?: boolean; action?: 'create' | 'import'; baseOnly?: boolean } = {}): Promise<StudentRec> {
@@ -318,7 +341,8 @@ export async function createStudent(u: Staff, sections: Record<string, Record<st
   if (!PHONE_RE.test(gPhone)) throw new RecordsError('A guardian or father mobile number (10 digits) is needed.');
   const rel = String(g.relationship ?? 'guardian').toLowerCase();
   const id = ok(await sb().rpc('office_add_student', { p_actor: u.id, p: { college_id: cid, full_name: String(stu.name).trim(), dob: stu.dob, gender: String(stu.gender).toLowerCase(), program: /NEET/.test(cid) ? 'neet' : 'iit-jee', stay: /residential/i.test(String(sections.hostel?.residential ?? sections.admission?.mode ?? '')) ? 'hostel' : 'day', guardian_name: String(g.name || fa.name).trim(), guardian_phone: `+91${gPhone}`, relation: ['father', 'mother', 'guardian', 'other'].includes(rel) ? rel : 'guardian' } })) as string;
-  ok(await sb().from('students').update({ application_no: stu.applicationNo ? String(stu.applicationNo).trim().toUpperCase() : null, is_test: !!o.isTest, updated_by: u.id }).eq('id', id));
+  // new records (hand-entered or imported) wait for the admin / admission office's approval
+  ok(await sb().from('students').update({ application_no: stu.applicationNo ? String(stu.applicationNo).trim().toUpperCase() : null, is_test: !!o.isTest, updated_by: u.id, approval_status: 'pending' }).eq('id', id));
   if (o.isTest) await studentFlags.put(st(), { studentId: id, isTest: true, by: u.fullName, at: now() }, `flag-${id}`).catch(() => undefined);
   await history(id, u, [{ section: 'student', field: '*', action: o.action ?? 'create', new: cid }]);
   if (!o.baseOnly) for (const [sec, vals] of Object.entries(sections)) if (SECTION[sec]) await saveSection(u, id, sec, vals, { skipPermission: true, action: o.action ?? 'create' });

@@ -272,6 +272,8 @@ export async function commitImport(u: Staff, plan: ImportPlan, onProgress: (m: s
     if (g.name) cols.guardian_name = String(g.name);
     if (PHONE_RE.test(normPhone(g.mobile))) cols.guardian_phone = `+91${normPhone(g.mobile)}`;
     if (plan.isTest) cols.is_test = true;
+    // changed data goes back to the office for approval
+    if (changes.length) cols.approval_status = 'pending';
     const r = await sb().from('students').update(cols).eq('id', rec.id);
     if (r.error) throw new RecordsError(`${s.collegeId}: ${r.error.message}`);
     if (plan.isTest) await studentFlags.put(store, { studentId: rec.id, isTest: true, by: u.fullName, at: new Date().toISOString() }, `flag-${rec.id}`).catch(() => undefined);
