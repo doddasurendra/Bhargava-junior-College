@@ -194,14 +194,17 @@ async function approvalIds(fd: FormData) {
   if (s(fd, 'studentId')) return [s(fd, 'studentId')];
   return fd.getAll('ids').map(String).filter(Boolean);
 }
-/** Button form action (inside the Students table form): approve / reject, then back to the list with a message. */
-export async function approveFormAction(fd: FormData) {
+/**
+ * Button form actions inside the Students table form. React does not pass the clicked button's name/value to a
+ * server action used as formAction, so each button binds what it means: one student, ticked rows, or all pending.
+ */
+export async function approveFormAction(opts: { studentId?: string; status: 'approved' | 'rejected'; all?: boolean }, fd: FormData) {
   const u = await requireStaff();
-  const status = s(fd, 'status') === 'rejected' ? 'rejected' : 'approved';
   let msg: string;
   try {
-    const n = await R.setApproval(u, await approvalIds(fd), status, s(fd, 'note') || (status === 'rejected' ? 'Rejected from the list' : null));
-    msg = `${n} record${n === 1 ? '' : 's'} ${status}`;
+    const ids = opts.all ? await R.pendingApprovalIds() : opts.studentId ? [opts.studentId] : fd.getAll('ids').map(String).filter(Boolean);
+    const n = await R.setApproval(u, ids, opts.status, s(fd, 'note') || (opts.status === 'rejected' ? null : null));
+    msg = `${n} record${n === 1 ? '' : 's'} ${opts.status}`;
   } catch (e) {
     msg = e instanceof R.RecordsError ? e.message : 'Could not save. Try again.';
   }

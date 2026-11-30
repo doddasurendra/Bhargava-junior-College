@@ -154,7 +154,7 @@ export default async function StudentsPage({ searchParams: sp }: { searchParams:
                     <td className="whitespace-nowrap" data-testid="row-actions">
                       <Link href={`/crm/students/${r.s.collegeId}`} className="mr-1 rounded border border-line px-1.5 py-0.5 text-xs hover:bg-bg">View</Link>
                       {R.canEditSection(user, 'student') && <Link href={`/crm/students/${r.s.collegeId}?tab=personal&edit=student`} className="mr-1 rounded border border-line px-1.5 py-0.5 text-xs hover:bg-bg">Edit</Link>}
-                      {approver && r.s.approval !== 'approved' && <button type="submit" formAction={approveFormAction} name="studentId" value={r.s.id} className="mr-1 rounded bg-green-700 px-1.5 py-0.5 text-xs font-semibold text-white hover:bg-green-800" data-testid="row-approve">Approve</button>}
+                      {approver && r.s.approval !== 'approved' && <button type="submit" formAction={approveFormAction.bind(null, { studentId: r.s.id, status: 'approved' })} className="mr-1 rounded bg-green-700 px-1.5 py-0.5 text-xs font-semibold text-white hover:bg-green-800" data-testid="row-approve">Approve</button>}
                       {R.canDelete(user) && <Link href={`/crm/students/${r.s.collegeId}#delete`} className="rounded border border-maroon px-1.5 py-0.5 text-xs text-maroon hover:bg-maroon hover:text-white dark:border-gold dark:text-gold">Delete</Link>}
                     </td>
                   </tr>
@@ -166,10 +166,10 @@ export default async function StudentsPage({ searchParams: sp }: { searchParams:
           {approver && (
             <div className="flex flex-wrap items-end gap-2 rounded-2xl border border-green-700/40 bg-green-50/60 p-3 text-sm dark:bg-green-950/20" data-testid="approval-bar">
               <span className="font-semibold">Approval:</span>
-              <button type="submit" formAction={approveFormAction} name="status" value="approved" className="rounded-lg bg-green-700 px-3 py-1.5 font-semibold text-white hover:bg-green-800" data-testid="approve-ticked">Approve ticked</button>
+              <button type="submit" formAction={approveFormAction.bind(null, { status: 'approved' })} className="rounded-lg bg-green-700 px-3 py-1.5 font-semibold text-white hover:bg-green-800" data-testid="approve-ticked">Approve ticked</button>
               <label><span className="label">Reason (to reject)</span><input name="note" className="input py-1.5" /></label>
-              <button type="submit" formAction={approveFormAction} name="status" value="rejected" className="btn-outline py-1.5 text-sm text-maroon">Reject ticked</button>
-              {pendingCount > 0 && <button type="submit" formAction={approveFormAction} name="all" value="1" className="rounded-lg border-2 border-green-700 px-3 py-1.5 font-semibold text-green-800 hover:bg-green-700 hover:text-white dark:text-green-300" data-testid="approve-all">Approve all pending ({pendingCount})</button>}
+              <button type="submit" formAction={approveFormAction.bind(null, { status: 'rejected' })} className="btn-outline py-1.5 text-sm text-maroon">Reject ticked</button>
+              {pendingCount > 0 && <button type="submit" formAction={approveFormAction.bind(null, { status: 'approved', all: true })} className="rounded-lg border-2 border-green-700 px-3 py-1.5 font-semibold text-green-800 hover:bg-green-700 hover:text-white dark:text-green-300" data-testid="approve-all">Approve all pending ({pendingCount})</button>}
             </div>
           )}
           {R.canEditSection(user, 'class') && (
