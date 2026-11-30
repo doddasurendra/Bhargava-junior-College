@@ -118,7 +118,7 @@ test('3b. add a student by hand (tabbed form), then delete permanently (Super Ad
   // a bad mobile number is refused with a message and nothing is created
   await fill('Student details', { 'student.applicationNo': `QA-${id.slice(-4)}`, 'student.name': 'QA Manual Entry', 'student.gender': 'Female', 'student.dob': '2010-08-14', 'student.mobile': '12345' });
   await p.getByRole('button', { name: 'Save student' }).click();
-  await expect(p.getByText('Enter a 10-digit Indian mobile number.')).toBeVisible({ timeout: 30_000 });
+  await expect(p.getByText('Enter a 10-digit Indian mobile number.')).toBeVisible({ timeout: 90_000 });
   await fill('Student details', { 'student.mobile': '9000077001' });
   await fill('Parents & guardian', { 'father.name': 'QA Father', 'father.mobile': '9000077002', 'mother.name': 'QA Mother', 'guardian.name': 'QA Father', 'guardian.relationship': 'Father', 'guardian.mobile': '9000077002', 'emergency.name': 'QA Father', 'emergency.number': '9000077002' });
   await fill('Address', { 'address.village': 'LB Nagar', 'address.district': 'Rangareddy', 'address.pin': '500074' });

@@ -28,7 +28,7 @@ export function FieldInputs({ section, values = {}, lang = 'en', locked = [], su
         const dis = locked.includes(f.key);
         if (f.options) {
           const opts = dv && !f.options.includes(dv) ? [dv, ...f.options] : f.options;
-          return <label key={f.key} className="block">{label}<select name={name} defaultValue={dv} disabled={dis} className="input" required={f.required && !noRequired}><option value="">—</option>{opts.map((o) => <option key={o} value={o}>{o}</option>)}</select></label>;
+          return <label key={f.key} className="block">{label}<select name={name} defaultValue={dv || suggest?.[f.key] || ''} disabled={dis} className="input" required={f.required && !noRequired}><option value="">—</option>{opts.map((o) => <option key={o} value={o}>{o}</option>)}</select></label>;
         }
         if (f.type === 'textarea') return <label key={f.key} className="block sm:col-span-2 lg:col-span-3">{label}<textarea name={name} defaultValue={dv} disabled={dis} rows={2} maxLength={1000} className="input" /></label>;
         const isDate = f.type === 'date' && (!dv || /^\d{4}-\d{2}-\d{2}$/.test(dv));
