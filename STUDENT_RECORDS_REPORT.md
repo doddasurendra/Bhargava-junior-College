@@ -45,3 +45,22 @@ Unit tests: `lib/studentRecords/calc.test.ts` (11 passed). `npm run build`: comp
 | Student ID suggestion | Suggests the next number after the highest in use; a QA record `BJC-2027-JEE-9105` makes it suggest `…-9106`. |
 
 Screenshots: `Desktop\BJC-screenshots\records-*.png` (import preview, 360° fees, attendance, data checks, student login, student app, parent app).
+
+## Update 30 Nov 2026 (second round): approval + items that were not built
+
+Live tests: `tests/e2e/student-approval.spec.ts` (3 passed).
+
+| Item | Result |
+|---|---|
+| Approval: imported / hand-entered records start "Pending approval"; Admin Office and Admission Office approve or reject | **PASS**: the 50 workbook students were pending; one approved with its row **Approve** button, then **Approve all pending (49)**; database: 50 approved, 0 pending. |
+| Buttons for the office | **PASS**: every row on Students has **View · Edit · Approve · Delete**; bulk **Approve ticked · Reject ticked · Approve all pending**; Student 360° has **Approve · Reject… · Edit / Update · Delete · Print · ID card · Excel**; every section has an **Edit** button with **Save changes / Cancel**. Re-imported records that change go back to Pending. |
+| Admission Office rights | Can now add, edit, approve, delete (Recycle Bin) and import students; sees all tabs except Fees and Medical. |
+| Concession workflow | **PASS**: Accounts requested ₹1,000 on BJC-2027-JEE-0005 → Principal approved in the queue on Students → committed fee ₹1,90,000 → ₹1,89,000 (test record). Requesters: Accounts, Admin/Admission Office, admission staff; approvers: Principal, Management (Chairman / Director). |
+| Fee instalment reminders | Built into the daily 10:00 cron for approved, non-test students (due within 3 days or overdue). Sending needs WhatsApp to be connected. |
+| Hostel bed-wise board + room change history | **PASS**: `/crm/students/hostel` (beds by hostel → block → floor → room, clashes, waitlist). |
+| Global CRM search | **PASS**: search box in the CRM header → `/crm/search` (students; enquiries for admissions roles). |
+| Biometric CSV attendance | **PASS**: 2 rows saved, 1 unknown Register Number skipped. |
+| Auto-refresh | Students, Student 360° (not while editing), Hostel beds and the student/parent record page refresh every 30 s while open. This is refresh, not Supabase Realtime push (the tables are server-only by design). |
+| Telugu / Hindi | New screen text added to the staff dictionary (d8); 34 phrases were already translated. |
+| Student ID suggestion | Now skips the 9000+ QA series (suggests the next real number). |
+| Still not done | WhatsApp sending (needs the WhatsApp account), Realtime push, merging the older class registers / tests with the new records, the 47 test admission leads (waiting for your answer). |
