@@ -340,7 +340,8 @@ export function PasswordLoginForm({ next }: { next?: string | null } = {}) {
       {next && <input type="hidden" name="next" value={next} />}
       <label className="block">
         <span className={lbl}>Email</span>
-        {/* text, not type=email: a browser-filled Register Number must reach the server and get a clear message instead of a silent block; "section-staff" keeps Chrome's saved staff and student logins apart */}`n        <input name="email" type="text" inputMode="email" autoCapitalize="none" spellCheck={false} autoComplete="section-staff username" placeholder="name@college email" className="input" required data-testid="staff-email" />
+        {/* text, not type=email: a browser-filled Register Number must reach the server and get a clear message instead of a silent block; "section-staff" keeps Chrome's saved staff and student logins apart */}
+        <input name="email" type="text" inputMode="email" autoCapitalize="none" spellCheck={false} autoComplete="section-staff username" placeholder="name@college email" className="input" required data-testid="staff-email" />
       </label>
       <label className="block">
         <span className={lbl}>Password</span>
