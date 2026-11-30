@@ -357,6 +357,8 @@ export async function purge(u: Staff, studentId: string, typed: string, confirmW
   const creds = (await getRecordStore().list<any>('student_credentials', { k1: s.collegeId ?? '' })).filter((c) => c.data.studentId === s.id);
   for (const c of creds) await getRecordStore().remove('student_credentials', c.id);
   ok(await sb().from('students').delete().eq('id', s.id));
+  // the admission lead keeps its own audit trail but releases the Student ID so it can be issued again
+  await sb().from('leads').update({ college_id: null, status: 'invalid' }).eq('id', s.leadId);
   await history(s.id, u, [{ section: 'student', field: '*', action: 'purge', old: s.collegeId }]);
 }
 
