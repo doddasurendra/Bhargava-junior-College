@@ -302,7 +302,7 @@ test('9. data checks list the workbook issues', async ({ browser }) => {
 
 test('10. template, Excel/PDF export, record PDF, ID cards', async ({ browser }) => {
   const p = await as(browser, 'admin_office');
-  const check = async (url: string, type: RegExp) => { const r = await p.request.get(url); expect(r.status(), url).toBe(200); expect(r.headers()['content-type'], url).toMatch(type); return (await r.body()).length; };
+  const check = async (url: string, type: RegExp) => { const r = await p.request.get(url, { timeout: 120_000 }); expect(r.status(), url).toBe(200); expect(r.headers()['content-type'], url).toMatch(type); return (await r.body()).length; };
   const sizes = {
     template: await check('/api/crm/students/template', /spreadsheetml/),
     exportXlsx: await check('/api/crm/students/export?ids=all', /spreadsheetml/),

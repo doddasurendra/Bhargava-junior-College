@@ -35,10 +35,12 @@ export async function GET(req: Request) {
     }
     return file(await doc.save(), `BJC_Students_${todayIST()}.pdf`, 'application/pdf');
   }
-  const full = await Promise.all(list.map((s) => R.fullRecord(s)));
   const exams = await R.examsList();
   const all = await R.listStudents();
-  const tables = new Map(await Promise.all(exams.map(async (e) => [e.examId, await R.examTable(e.examId, all)] as const)));
+  // rank lists and BSAT ranks once for the whole export (not once per student)
+  const [tables, ranks] = await Promise.all([Promise.all(exams.map(async (e) => [e.examId, await R.examTable(e.examId, all)] as const)).then((x) => new Map(x)), R.bsatRanks()]);
+  const full: Awaited<ReturnType<typeof R.fullRecord>>[] = [];
+  for (let i = 0; i < list.length; i += 20) full.push(...(await Promise.all(list.slice(i, i + 20).map((s) => R.fullRecord(s, { tables, ranks })))));
   const tabs = R.tabsFor(u);
   // only the parts this role may see
   const visible = full.map((r) => ({ ...r, attendance: tabs.includes('attendance') ? r.attendance : [], documents: tabs.includes('documents') ? r.documents : [], profile: tabs.includes('personal') ? r.profile : { student: { name: r.s.fullName, collegeId: r.s.collegeId }, class: r.profile.class, admission: tabs.includes('admission') ? r.profile.admission : {} } }));

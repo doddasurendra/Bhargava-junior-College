@@ -230,13 +230,14 @@ export async function bsatRanks(): Promise<Map<string, number>> {
   const r = rankBy(all, (s) => num(s.profile.bsat?.score));
   return new Map([...r].map(([s, n]) => [s.id, n]));
 }
-export async function fullRecord(s: StudentRec) {
+/** ctx: precomputed exam rank lists and BSAT ranks, so exporting many students computes each once. */
+export async function fullRecord(s: StudentRec, ctx?: { tables?: Map<string, ExamRow[]>; ranks?: Map<string, number> }) {
   const [payments, settings, docs, att, results, exams, ranks] = await Promise.all([
-    paymentsFor(s), feeSettings(), srDocuments.list(st(), { k1: s.id }), srAttendance.list(st(), { k1: s.id, limit: 5000 }), srResults.list(st(), { k1: s.id }), examsList(), bsatRanks(),
+    paymentsFor(s), feeSettings(), srDocuments.list(st(), { k1: s.id }), srAttendance.list(st(), { k1: s.id, limit: 5000 }), srResults.list(st(), { k1: s.id }), examsList(), ctx?.ranks ?? bsatRanks(),
   ]);
   const profile = withAutoFields(effectiveProfile(s), ranks.get(s.id) ?? null);
   const fees = feeSummary(profile, payments, settings.termDates, todayIST());
-  const examTables = await Promise.all(results.map(async (r) => ({ r: r.data, exam: exams.find((e) => e.examId === r.data.examId) ?? null, row: (await examTable(r.data.examId)).find((x) => x.studentId === s.id) ?? null })));
+  const examTables = await Promise.all(results.map(async (r) => ({ r: r.data, exam: exams.find((e) => e.examId === r.data.examId) ?? null, row: (ctx?.tables?.get(r.data.examId) ?? (await examTable(r.data.examId))).find((x) => x.studentId === s.id) ?? null })));
   return { s, profile, payments, fees, settings, documents: docs.map((d) => ({ id: d.id, ...d.data })), attendance: att.map((a) => a.data).sort((a, b) => a.date.localeCompare(b.date)), results: examTables, exams };
 }
 
