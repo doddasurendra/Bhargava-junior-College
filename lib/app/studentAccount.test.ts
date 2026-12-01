@@ -51,6 +51,10 @@ describe('student sign-up rules', () => {
     expect(A.normCollegeId(' bjc 2027 jee 0007 ')).toBe('BJC-2027-JEE-0007');
     expect(A.normCollegeId('bjc2027jee0007')).toBe('BJC-2027-JEE-0007');
     expect(A.normCollegeId('BJC–2027—JEE−0007')).toBe('BJC-2027-JEE-0007');
+    // test range: same student whatever the dashes, spaces or case
+    expect(A.normCollegeId('bjctest9123')).toBe('BJC-TEST-9123');
+    expect(A.normCollegeId(' bjc test 9123 ')).toBe('BJC-TEST-9123');
+    expect(A.normCollegeId('BJC-TEST-9123')).toBe('BJC-TEST-9123');
     expect(A.normDob('28/11/2010')).toBe('2010-11-28');
     expect(A.normDob('2010-11-28')).toBe('2010-11-28');
     expect(A.normDob('31/02/2010')).toBeNull();

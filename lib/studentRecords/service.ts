@@ -66,6 +66,8 @@ export async function listStudents(opts: { deleted?: boolean } = {}): Promise<St
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const normCid = (raw: string) => {
   const s = decodeURIComponent(raw).trim().toUpperCase().replace(/[\s_]/g, '');
+  const t = /^BJC-?TEST-?(\d{4,})$/.exec(s);
+  if (t) return `BJC-TEST-${t[1]}`;
   const m = /^BJC-?(\d{4})-?(JEE|NEET)-?(\d{1,4})$/.exec(s);
   return m ? `BJC-${m[1]}-${m[2]}-${m[3].padStart(4, '0')}` : s;
 };

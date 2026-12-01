@@ -49,6 +49,9 @@ export const internalLoginId = (collegeId: string) => `${collegeId.toLowerCase()
 /** Trim, upper-case, any dash character or space → "-", and "BJC2027JEE0007" → "BJC-2027-JEE-0007". */
 export const normCollegeId = (raw: string) => {
   const s = raw.trim().toUpperCase().replace(/[‐-―−﹘﹣－_]/g, '-').replace(/\s+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+  // test range: bjctest9123 / "BJC TEST 9123" → BJC-TEST-9123
+  const t = /^BJC-?TEST-?(\d{4,})$/.exec(s);
+  if (t) return `BJC-TEST-${t[1]}`;
   const m = /^([A-Z]{2,5})-?(\d{4})-?([A-Z]{2,6})-?(\d{3,5})$/.exec(s);
   return m ? `${m[1]}-${m[2]}-${m[3]}-${m[4]}` : s;
 };
