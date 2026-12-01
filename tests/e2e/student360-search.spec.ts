@@ -80,7 +80,7 @@ test('admin office: full record; filters default to All and still work for brows
   expect((await p.getByTestId('s360-tabs').getByRole('tab').allInnerTexts()).length).toBe(16);
   await expect(p.getByTestId('view-only')).toHaveCount(0);
   await p.goto('/crm/students');
-  await p.getByTestId('more-filters').locator('summary').click();
+  await p.getByTestId('more-filters').locator('summary').first().click();
   for (const sel of await p.getByTestId('more-filters').locator('select').all()) expect(await sel.inputValue()).toBe('');
   await p.getByTestId('more-filters').locator('select[name=campus]').selectOption('Karmanghat');
   await p.getByRole('button', { name: 'Apply filters' }).click();
