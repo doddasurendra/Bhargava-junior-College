@@ -172,3 +172,25 @@ export async function staleDocumentCount() {
   return (await srDocuments.list(st(), { limit: 20000 })).filter((d) => ['Submitted – pending verification', 'Pending'].includes(d.data.status) && d.updatedAt.slice(0, 10) <= cutoff).length;
 }
 export { srAttendance };
+
+// ---------------------------------------------------------------- student logins (status only, never passwords)
+export interface LoginRow { id: string; collegeId: string; name: string; cls: string; campus: string; isTest: boolean; hasLogin: boolean; status: string | null; mustChange: boolean; locked: boolean; passwordSetAt: string | null; lastSignIn: string | null; signIns: number; failed: number }
+/** One row per student: login created?, status, last sign-in, when the password was set. Passwords are never read. */
+export async function loginStatus(): Promise<LoginRow[]> {
+  const { studentCredentials, studentAuthAudit } = await import('../records/collections');
+  const [students, creds, audit] = await Promise.all([R.listStudents(), studentCredentials.list(st(), { limit: 20000 }), studentAuthAudit.list(st(), { limit: 20000 })]);
+  const nowIso = new Date().toISOString();
+  return students.map((s) => {
+    const c = creds.find((x) => x.data.collegeId === s.collegeId && !x.data.pendingId && x.data.studentId === s.id);
+    const a = audit.filter((x) => x.data.collegeId === s.collegeId).map((x) => x.data);
+    const logins = a.filter((x) => x.action === 'login' && x.outcome === 'ok').map((x) => x.at).sort();
+    const sets = a.filter((x) => (x.action === 'reset' && /^office_password|changed_by_student/.test(x.outcome)) || (x.action === 'signup' && x.outcome === 'created')).map((x) => x.at).sort();
+    const p = R.effectiveProfile(s);
+    return {
+      id: s.id, collegeId: s.collegeId ?? '', name: s.fullName, isTest: s.isTest,
+      cls: [p.class?.cls, p.class?.stream, p.class?.section].filter(Boolean).join(' '), campus: String(p.class?.campus ?? p.admission?.campus ?? ''),
+      hasLogin: !!c, status: c?.data.status ?? null, mustChange: !!c?.data.mustChange, locked: !!(c?.data.lockedUntil && c.data.lockedUntil > nowIso),
+      passwordSetAt: sets.at(-1) ?? c?.data.createdAt ?? null, lastSignIn: logins.at(-1) ?? null, signIns: logins.length, failed: c?.data.failed ?? 0,
+    };
+  });
+}

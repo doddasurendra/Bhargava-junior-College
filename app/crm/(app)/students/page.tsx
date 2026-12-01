@@ -110,6 +110,7 @@ export default async function StudentsPage({ searchParams: sp }: { searchParams:
           {R.canImport(user) && <Link href="/crm/students/checks" className="btn-outline py-1.5">Data checks</Link>}
           {R.canDelete(user) && <Link href="/crm/students/bin" className="btn-outline py-1.5">Recycle Bin</Link>}
           <Link href="/crm/students/hostel" className="btn-outline py-1.5">Hostel beds</Link>
+          {R.canDelete(user) && <Link href="/crm/students/logins" className="btn-outline py-1.5" data-testid="logins-link">Student logins</Link>}
         </div>
       </div>
       <LiveRefresh seconds={30} />
