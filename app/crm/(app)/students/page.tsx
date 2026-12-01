@@ -117,7 +117,7 @@ export default async function StudentsPage({ searchParams: sp }: { searchParams:
       {approver && pendingCount > 0 && <p className="rounded-xl border border-gold bg-gold-100/60 px-3 py-2 text-sm dark:bg-gold/10" data-testid="pending-banner"><b>{pendingCount}</b> student record{pendingCount === 1 ? '' : 's'} waiting for approval. <Link href="/crm/students?approval=pending" className="underline">Show them</Link></p>}
       {R.canImport(user) && staleDocs > 0 && <p className="rounded-xl border border-line bg-surface px-3 py-2 text-sm">{staleDocs} document{staleDocs === 1 ? '' : 's'} pending verification for more than 7 days. <Link href="/crm/students/checks" className="underline">Data checks</Link></p>}
       {decider && concessions.length > 0 && <ConcessionQueue rows={concessions} names={new Map(all.map((x) => [x.id, `${x.collegeId} · ${x.fullName}`]))} />}
-      {office && <details className="rounded-2xl border border-line bg-surface p-3"><summary className="cursor-pointer text-sm font-semibold">Student sign-ups and older import tools</summary><SignupTools user={user} view={sp.view ?? 'pending'} /></details>}
+      {office && <details open={!!sp.view} className="rounded-2xl border border-line bg-surface p-3" data-testid="signup-tools"><summary className="cursor-pointer text-sm font-semibold">Student sign-ups and older import tools</summary><SignupTools user={user} view={sp.view ?? 'pending'} /></details>}
 
       <form method="get" className="flex flex-wrap items-end gap-2" role="search">
         <input name="q" defaultValue={sp.q ?? ''} placeholder="Name, register no., application no. or phone" aria-label="Search students" className="input w-72 py-2 text-sm" data-testid="students-search" />
