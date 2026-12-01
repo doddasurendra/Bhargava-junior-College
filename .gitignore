@@ -36,3 +36,6 @@ seed/real-data/
 
 # local backups of removed data (never committed)
 backups/
+
+# one-off: sets the Excel students' passwords (passwords live in .data/, never committed)
+tests/e2e/set-excel-passwords.spec.ts
