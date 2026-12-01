@@ -296,10 +296,11 @@ export async function commitImport(u: Staff, plan: ImportPlan, onProgress: (m: s
   for (let i = 0; i < payRows.length; i += 500) { const r = await sb().from('payments').upsert(payRows.slice(i, i + 500), { onConflict: 'txn_id' }); if (r.error) throw new RecordsError(`payments: ${r.error.message}`); }
   // keep the receipt counter ahead of imported receipt numbers
   const byYear = new Map<string, number>();
-  for (const p of plan.payments) { const m = /\/(\d{4})\/(\d+)$/.exec(p.receiptNo ?? ''); if (m) byYear.set(m[1], Math.max(byYear.get(m[1]) ?? 0, +m[2])); }
+  // TEST/RCPT/… receipts move the test counter, real ones the college counter (sr_receipt:<year>)
+  for (const p of plan.payments) { const m = /\/(\d{4})\/(\d+)$/.exec(p.receiptNo ?? ''); if (m) { const k = `:${m[1]}`; byYear.set(k, Math.max(byYear.get(k) ?? 0, +m[2])); } }
   for (const [y, n] of byYear) {
-    const cur = (await sb().from('id_counters').select('value').eq('key', `sr_receipt:${y}`).maybeSingle()).data as { value: number } | null;
-    if (!cur || cur.value < n) await sb().from('id_counters').upsert({ key: `sr_receipt:${y}`, value: n });
+    const cur = (await sb().from('id_counters').select('value').eq('key', y).maybeSingle()).data as { value: number } | null;
+    if (!cur || cur.value < n) await sb().from('id_counters').upsert({ key: y, value: n });
   }
   onProgress(`payments ${payRows.length}`);
 

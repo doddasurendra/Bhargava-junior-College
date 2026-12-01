@@ -76,19 +76,21 @@ test('page: one form with exactly the agreed fields; DOB empty; no email or mobi
   await p.context().close();
 });
 
-test('wrong DOB / unknown College ID → the same generic message; existing account → "already exists"', async ({ browser }) => {
+test('wrong DOB / unknown College ID → a pending account for the admin office (never linked); existing account → "already exists"', async ({ browser }) => {
+  // since 28 Nov 2026 every valid sign-up succeeds: details that don't match a record give a PENDING account the
+  // admin office verifies (never linked to the record); QA names are flagged Test automatically
+  for (const v of [{ dob: '2010-06-16', id: NEW_ID }, { dob: DOB, id: 'BJC-TEST-9999' }]) {
+    const p = await phone(browser);
+    await fill(p, { name: NEW_NAME, id: v.id, dob: v.dob, pw: NEW_PW });
+    await expect(p.getByText('Your account is waiting for verification by the admin office.')).toBeVisible({ timeout: 60_000 });
+    await p.context().close();
+  }
   const p = await phone(browser);
-  const generic = 'These details don’t match our records. Check your College ID and date of birth, or contact the admin office.';
-  await fill(p, { name: NEW_NAME, id: NEW_ID, dob: '2010-06-16', pw: NEW_PW });
-  await expect(p.locator('form [role=alert]')).toHaveText(generic);
-  await fill(p, { name: NEW_NAME, id: 'BJC-TEST-9999', dob: DOB, pw: NEW_PW });
-  await expect(p.locator('form [role=alert]')).toHaveText(generic);
   await fill(p, { name: qa.studentName, id: qa.collegeId, dob: qa.dob, pw: NEW_PW });
   await expect(p.locator('form [role=alert]')).toContainText('An account already exists for this College ID.');
   await expect(p.locator('form [role=alert]').getByRole('link', { name: 'reset your password' })).toBeVisible();
   await p.context().close();
 });
-
 test('correct details create the account (no email) and sign the student in; signing up again says it exists; sign-in works, wrong password fails', async ({ browser }) => {
   const p = await phone(browser);
   await fill(p, { name: NEW_NAME.toLowerCase().replace(' student ', '  student '), id: NEW_ID.toLowerCase(), dob: DOB, pw: NEW_PW });
