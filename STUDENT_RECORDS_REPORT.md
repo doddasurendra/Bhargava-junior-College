@@ -70,3 +70,15 @@ Live tests: `tests/e2e/student-approval.spec.ts` (3 passed).
 - Safety: these 50 carry a hidden "sample data" marker (`profile.meta.sampleData`). The phone numbers in the workbook are sample numbers, so absence alerts and fee reminders are **never sent** to them (shown in the app only). Replace them with real numbers when you have them; real records are messaged normally once WhatsApp is connected.
 - Test changes reverted to the Excel values: BJC-2027-JEE-0005 concession back to ₹10,000 (approved by Principal, 23 May 2026); the 27 Nov attendance of BJC-2027-NEET-0001 and BJC-2027-JEE-0001 back to Present 08:27–16:30; today's test attendance row removed. Two ₹1,000 test payments stay deleted (not counted).
 - The 47 admission leads are kept (as you asked).
+## 1 Dec 2026: old test students on BJC-2027-JEE-0001…0007 removed; separate test ID range
+
+Excel import: production YES (50 students, 67 payments, 1,200 attendance, 100 IPE, 300 competitive). Local NO (the local
+JSON store is the demo seed; Student Records needs Supabase, and there is no service key on this computer).
+Production had no duplicates: JEE-0001/0002/0007 were QA rows the 30 Nov import wrote over. Removed their QA leftovers
+(QA login accounts + Supabase Auth users, QA parent links, two ₹25,000 QA admission payments, the "Suri" sign-up, 720 QA
+activity/sign-in rows); the Excel students stay. Backup: table backup_removed_test_students (734 rows). Local: demo
+students Rahul Kumar K., Vamshi Yadav, Pranav Gupta, Sathvik Patel, Vikram Sharma, Teja Rao, Akhil Yadav removed (backup in
+backups/, not committed). Admission counters moved past the Excel IDs (next: JEE-0027, NEET-0025); issue_college_id skips
+taken numbers and gives "QA …" students BJC-TEST-####; demo seeds, test sign-ups and test imports refuse BJC-<year>- IDs;
+"Delete all test data" (Super Admin, Recycle Bin). Checked live: search JEE-0001…0007 = 7 Excel students only; old QA
+login refused; Summary 50 students.
