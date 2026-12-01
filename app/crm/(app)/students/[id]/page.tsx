@@ -110,7 +110,8 @@ export default async function Student360({ params, searchParams }: { params: { i
               <p className="mb-2 text-xs text-muted">Sign-in is Register Number + Name + Password. Set or generate a temporary password; it is shown once and the student must change it at first login.</p>
               <ActionForm action={setPasswordAction} reset={false} className="flex flex-wrap items-end gap-2">
                 <input type="hidden" name="studentId" value={s.id} />
-                <label className="block"><span className="label">Password (blank = generate)</span><input name="password" type="text" autoComplete="off" className="input py-1.5" /></label>
+                <label className="block"><span className="label">Password (blank = generate)</span><input name="password" type="text" autoComplete="off" className="input py-1.5" data-testid="set-password" /></label>
+                <label className="flex items-center gap-1.5 pb-2 text-sm"><input type="checkbox" name="mustChange" value="1" defaultChecked className="h-4 w-4 accent-maroon" data-testid="must-change" /> Student must change it at first sign-in</label>
                 <Submit className="btn-outline py-1.5 text-sm">Set / reset password</Submit>
               </ActionForm>
             </Panel>

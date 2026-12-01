@@ -369,7 +369,8 @@ export function tempPassword() {
   return /\d/.test(p) ? p : `${p.slice(0, 9)}7`;
 }
 /** Admin office: set (or generate) a student's password. Returns the password to show once / print on a slip. */
-export async function officeSetStudentPassword(studentId: string, password: string | null, by: string): Promise<string> {
+/** mustChange (default true): the student must replace it at first sign-in; false = a lasting password the office keeps. */
+export async function officeSetStudentPassword(studentId: string, password: string | null, by: string, mustChange = true): Promise<string> {
   const s = await getAppStore().getStudent(studentId);
   if (!s?.collegeId) throw new StudentAccountError('This student has no Register Number yet.');
   const pw = password || tempPassword();
@@ -379,10 +380,10 @@ export async function officeSetStudentPassword(studentId: string, password: stri
   const b = backend();
   if (cur) {
     const set = await b.set({ authUserId: cur.data.authUserId, collegeId: s.collegeId, studentId, authLogin: cur.data.authLogin }, pw);
-    await studentCredentials.put(st(), { ...cur.data, ...set, mustChange: true, failed: 0, lockedUntil: null, status: cur.data.status === 'disabled' ? 'disabled' : cur.data.status }, cur.id);
+    await studentCredentials.put(st(), { ...cur.data, ...set, mustChange, failed: 0, lockedUntil: null, status: cur.data.status === 'disabled' ? 'disabled' : cur.data.status }, cur.id);
   } else {
     const made = await b.create(s.collegeId, studentId, pw);
-    await studentCredentials.put(st(), { ...blankCred, collegeId: s.collegeId, studentId, ...made, createdAt: now(), source: 'app', pendingId: null, authLogin: null, mustChange: true });
+    await studentCredentials.put(st(), { ...blankCred, collegeId: s.collegeId, studentId, ...made, createdAt: now(), source: 'app', pendingId: null, authLogin: null, mustChange });
   }
   await audit('reset', `office_password:${by.slice(0, 60)}`, s.collegeId, null, by);
   return pw;

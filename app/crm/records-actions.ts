@@ -116,8 +116,9 @@ export const setPasswordAction = async (_: ActionState, fd: FormData) => run(asy
   if (!R.canDelete(u)) throw new R.RecordsError('Only the admin office sets student passwords.');
   const st = await R.getStudentRec(s(fd, 'studentId'));
   if (!st) throw new R.RecordsError('Student not found.');
-  const pw = await officeSetStudentPassword(st.id, s(fd, 'password') || null, u.fullName);
-  return `Temporary password for ${st.collegeId}: ${pw}  (shown once; the student must change it at first login).`;
+  const must = s(fd, 'mustChange') === '1';
+  const pw = await officeSetStudentPassword(st.id, s(fd, 'password') || null, u.fullName, must);
+  return must ? `Temporary password for ${st.collegeId}: ${pw}  (shown once; the student must change it at first login).` : `Password for ${st.collegeId}: ${pw}  (shown once; the student keeps it).`;
 });
 
 export const decideCorrectionAction = async (_: ActionState, fd: FormData) => run(async () => {
