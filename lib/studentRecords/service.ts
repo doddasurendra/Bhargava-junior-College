@@ -9,7 +9,7 @@ import { getRecordStore } from '../records';
 import { studentFlags } from '../records/collections';
 import { visibleStudentIds } from '../school/common';
 import { examComputed, feeSummary, isNA, normPhone, num, PHONE_RE, rankBy, subjectsFor, validateSection, withAutoFields, type PaymentLite, type Subject } from './calc';
-import { DOC_KINDS, srAccessLog, srAttendance, srDocuments, srExams, srHistory, srResults, srSettings } from './collections';
+import { DOC_KINDS, srAccess, srAccessLog, srAttendance, srDocuments, srExams, srHistory, srResults, srSettings } from './collections';
 import { ATTENDANCE_STATUSES, SECTION, SECTION_EDITORS, TRANSPORT_FIELDS, type Profile, type TabKey } from './fields';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -102,7 +102,7 @@ export function canEditSection(u: Staff, section: string, field?: string): boole
   return (SECTION_EDITORS[section] ?? []).some((x) => r.includes(x));
 }
 export const canSeeFees = (u: Staff) => tabsFor(u).includes('fees');
-export const canSeePhones = (u: Staff) => can(u, 'phone.view') || isSuper(u) || roleIs(u, 'hostel_warden', 'class_teacher');
+export const canSeePhones = (u: Staff) => can(u, 'phone.view') || isSuper(u) || roleIs(u, 'hostel_warden');
 export const maskPhone = (u: Staff, p: unknown) => { const s = String(p ?? ''); if (!s || isNA(s)) return s; return canSeePhones(u) ? s : s.length >= 10 ? `${s.slice(0, 2)}••••••${s.slice(-2)}` : '••••'; };
 export const canAttendance = (u: Staff) => can(u, 'attendance.mark') || isSuper(u);
 export const canMarks = (u: Staff) => can(u, 'tests.manage') || isSuper(u);
@@ -134,14 +134,34 @@ export async function pendingApprovalIds() {
 }
 
 /** Faculty / class teachers: only students of their own sections (legacy batches or the class teacher named on the record). */
-export async function canReadStudent(u: Staff, s: StudentRec): Promise<boolean> {
-  if (!canOpenRecords(u)) return false;
-  if (!['faculty', 'class_teacher'].includes(u.roles[0])) return true;
+const isTeacher = (u: Staff) => ['faculty', 'class_teacher'].includes(u.roles[0]);
+/** A teacher's own sections: legacy batches they teach, or the class teacher named on the record. Other roles: everyone. */
+export async function isOwnStudent(u: Staff, s: StudentRec): Promise<boolean> {
+  if (!isTeacher(u)) return true;
   const mine = await visibleStudentIds(u);
   if (mine === 'all' || mine.has(s.id)) return true;
   const ct = String(s.profile.class?.classTeacher ?? '').toLowerCase().replace(/^(prof|dr|mr|mrs|ms)\.?\s+/, '');
   const me = u.fullName.toLowerCase().replace(/^(prof|dr|mr|mrs|ms)\.?\s+/, '');
   return !!ct && (me.includes(ct) || ct.includes(me.split(' ')[0]));
+}
+/** Super Admin switch: teachers see only their own sections (off = any student, read-only outside their sections). */
+export async function facultyOwnSectionsOnly(): Promise<boolean> {
+  return !!(await srAccess.get(st(), 'access'))?.data.facultyOwnSectionsOnly;
+}
+export async function setFacultyOwnSectionsOnly(u: Staff, on: boolean) {
+  if (!isSuper(u)) throw new RecordsError('Only the Super Admin changes this setting.');
+  await srAccess.put(st(), { facultyOwnSectionsOnly: on, updatedBy: u.fullName, updatedAt: now() }, 'access');
+}
+/**
+ * Teachers open any student by Register Number in a read-only academic view (fees, documents, address, medical and
+ * parent contacts hidden), unless the Super Admin restricts them to their own sections. Writing (attendance, marks)
+ * always needs the student to be in their own sections: see isOwnStudent.
+ */
+export async function canReadStudent(u: Staff, s: StudentRec, ownOnly?: boolean): Promise<boolean> {
+  if (!canOpenRecords(u)) return false;
+  if (!isTeacher(u)) return true;
+  if (await isOwnStudent(u, s)) return true;
+  return !(ownOnly ?? (await facultyOwnSectionsOnly()));
 }
 
 export async function logAccess(u: Staff, studentId: string | null, what: string) {
@@ -439,7 +459,7 @@ export async function markAttendance(u: Staff, date: string, marks: Record<strin
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > todayIST()) throw new RecordsError('Pick a date that is not in the future.');
   const ids = Object.keys(marks);
   const studs = (await listStudents()).filter((s) => ids.includes(s.id));
-  for (const s of studs) if (!(await canReadStudent(u, s))) throw new RecordsError(`${s.fullName} is not in your sections.`);
+  for (const s of studs) if (!(await isOwnStudent(u, s))) throw new RecordsError(`${s.fullName} is not in your sections: view only.`);
   const prev = new Map((await srAttendance.list(st(), { k2: date, limit: 10000 })).map((r) => [r.data.studentId, r.data]));
   const rows = studs.map((s) => {
     const m = marks[s.id];
@@ -507,7 +527,7 @@ export async function saveMarks(u: Staff, examId: string, entries: { studentId: 
   for (const e of entries) {
     const s = studs.get(e.studentId);
     if (!s) continue;
-    if (!(await canReadStudent(u, s))) throw new RecordsError(`${s.fullName} is not in your sections.`);
+    if (!(await isOwnStudent(u, s))) throw new RecordsError(`${s.fullName} is not in your sections: view only.`);
     const subs = subjectsFor(effectiveProfile(s).class?.stream ?? effectiveProfile(s).admission?.stream);
     const marks: Partial<Record<Subject, number | null>> = {};
     for (const sub of ['Maths', 'Physics', 'Chemistry', 'Botany', 'Zoology'] as Subject[]) {

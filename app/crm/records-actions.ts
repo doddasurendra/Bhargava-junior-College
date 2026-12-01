@@ -217,3 +217,8 @@ export const purgeAllTestAction = async (_: ActionState, fd: FormData) => run(as
   const r = await R.purgeAllTestData(await requireStaff(), s(fd, 'confirm'));
   return `Deleted ${r.students} test student${r.students === 1 ? '' : 's'} and ${r.pendingSignups} test sign-up${r.pendingSignups === 1 ? '' : 's'} permanently.`;
 }, '/crm/students/bin');
+export const facultyAccessAction = async (_: ActionState, fd: FormData) => run(async () => {
+  const on = s(fd, 'ownOnly') === '1';
+  await R.setFacultyOwnSectionsOnly(await requireStaff(), on);
+  return on ? 'Teachers now see only their own sections.' : 'Teachers can open any student by Register Number (read-only outside their sections).';
+});

@@ -12,6 +12,8 @@ import { DOC_KINDS, DOC_LABELS } from '@/lib/studentRecords/collections';
 import { ATTENDANCE_STATUSES, DOC_STATUSES, FEE_COMPONENTS, labelOf, PAYMENT_MODES, SECTION, SECTION_DEFS, TERMS, type TabKey } from '@/lib/studentRecords/fields';
 import * as R from '@/lib/studentRecords/service';
 import { LegacyPanels } from './LegacyPanels';
+import { getRecordStore } from '@/lib/records';
+import { srRecent } from '@/lib/studentRecords/collections';
 import { LiveRefresh } from '@/components/LiveRefresh';
 import { ApprovalBadge } from '@/components/crm/recordBits';
 import { approveAction, decideConcessionAction, requestConcessionAction } from '@/app/crm/records-actions';
@@ -30,6 +32,9 @@ export default async function Student360({ params, searchParams }: { params: { i
   if (!R.recordsAvailable()) return <Empty>Student Records needs the Supabase database.</Empty>;
   const s = await R.getStudentRec(params.id);
   if (!s || !(await R.canReadStudent(user, s))) notFound();
+  const own = await R.isOwnStudent(user, s);
+  // "Recently opened" on the Students page
+  await srRecent.put(getRecordStore(), { staffId: user.id, studentId: s.id, collegeId: s.collegeId ?? '', name: s.fullName, at: new Date().toISOString() }, `${user.id}:${s.id}`).catch(() => undefined);
   const tabs = R.tabsFor(user);
   const tab = (tabs.includes(searchParams.tab as TabKey) ? searchParams.tab : 'overview') as TabKey;
   const lang = getLang();
@@ -71,6 +76,7 @@ export default async function Student360({ params, searchParams }: { params: { i
       </div>
 
       {!searchParams.edit && <LiveRefresh seconds={30} />}
+      {!own && <p role="status" data-testid="view-only" className="rounded-xl border border-line bg-bg px-3 py-2 text-sm">Not in your sections – view only. You can see academics and attendance; marking attendance and entering marks is for the student's own teachers.</p>}
       <nav role="tablist" aria-label="Student record" className="flex flex-wrap gap-1 border-b border-line" data-testid="s360-tabs">
         {tabs.map((t) => <Link key={t} role="tab" aria-selected={t === tab} href={`${base}?tab=${t}`} className={`rounded-t-lg px-3 py-1.5 text-sm ${t === tab ? 'bg-navy text-white dark:bg-gold dark:text-navy' : 'text-muted hover:text-heading'}`}>{TAB_LABELS[t]}</Link>)}
       </nav>
@@ -269,7 +275,7 @@ export default async function Student360({ params, searchParams }: { params: { i
 
       {tab === 'notes' && <LegacyPanels params={{ id: s.id }} />}
       {tab === 'overview' && SECTION_DEFS.length === 0 && null}
-      {tab === 'attendance' && R.canAttendance(user) && (
+      {tab === 'attendance' && R.canAttendance(user) && own && (
         <Panel title="Mark one day">
           <ActionForm action={markAttendanceAction} className="flex flex-wrap items-end gap-2">
             <label><span className="label">Date</span><input type="date" name="date" defaultValue={todayIST()} max={todayIST()} className="input" /></label>

@@ -99,3 +99,17 @@ export const srViews = collection({
   schema: z.object({ staffId: z.string().max(80), name: z.string().min(1).max(60), query: z.string().max(1000) }),
   k1: (d) => d.staffId,
 });
+
+/** Access settings set by the Super Admin. id = 'access' */
+export const srAccess = collection({
+  name: 'sr_access_settings',
+  schema: z.object({ facultyOwnSectionsOnly: z.boolean().default(false), updatedBy: z.string().max(120).nullable().default(null), updatedAt: z.string().nullable().default(null) }),
+});
+
+/** The last students each staff member opened (Students page → "Recently opened"). id = `${staffId}:${studentId}` */
+export const srRecent = collection({
+  name: 'sr_recent',
+  schema: z.object({ staffId: z.string().max(80), studentId: z.string().max(80), collegeId: z.string().max(40), name: z.string().max(120), at: z.string() }),
+  k1: (d) => d.staffId,
+  k2: (d) => d.at,
+});

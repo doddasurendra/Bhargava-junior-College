@@ -20,7 +20,7 @@ export default async function AttendancePage({ searchParams: sp }: { searchParam
   if (!R.canAttendance(user)) notFound();
   const date = /^\d{4}-\d{2}-\d{2}$/.test(sp.date ?? '') && sp.date! <= todayIST() ? sp.date! : todayIST();
   const month = /^\d{4}-\d{2}$/.test(sp.month ?? '') ? sp.month! : date.slice(0, 7);
-  const all = (await Promise.all((await R.listStudents()).map(async (s) => ((await R.canReadStudent(user, s)) ? s : null)))).filter(Boolean) as R.StudentRec[];
+  const all = (await Promise.all((await R.listStudents()).map(async (s) => ((await R.isOwnStudent(user, s)) ? s : null)))).filter(Boolean) as R.StudentRec[];
   const inSection = all.filter((s) => {
     const p = R.effectiveProfile(s);
     if (sp.test === '1' && !s.isTest) return false;

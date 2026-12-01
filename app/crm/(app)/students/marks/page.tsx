@@ -21,10 +21,12 @@ export default async function MarksPage({ searchParams: sp }: { searchParams: { 
   if (!R.canMarks(user)) notFound();
   const exams = await R.examsList();
   const exam = exams.find((e) => e.examId === sp.exam);
-  const students = (await Promise.all((await R.listStudents()).map(async (s) => ((await R.canReadStudent(user, s)) ? s : null)))).filter(Boolean) as R.StudentRec[];
+  const students = (await Promise.all((await R.listStudents()).map(async (s) => ((await R.isOwnStudent(user, s)) ? s : null)))).filter(Boolean) as R.StudentRec[];
   const inSection = students.filter((s) => { const p = R.effectiveProfile(s); return (!sp.campus || p.class?.campus === sp.campus) && (!sp.cls || p.class?.cls === sp.cls) && (!sp.stream || p.class?.stream === sp.stream) && (!sp.section || p.class?.section === sp.section); });
   const res = exam ? new Map((await srResults.list(getRecordStore(), { k2: exam.examId, limit: 10000 })).map((r) => [r.data.studentId, r.data])) : new Map();
-  const table = exam ? await R.examTable(exam.examId, students) : [];
+  // ranks are over everyone who took the exam; a teacher's list then shows their own students
+  const mineIds = new Set(students.map((s) => s.id));
+  const table = exam ? (await R.examTable(exam.examId)).filter((r) => mineIds.has(r.studentId)) : [];
   const sel = 'input py-2 text-sm';
   const opt = (n: 'campus' | 'cls' | 'stream' | 'section', label: string, list: readonly string[]) => <select name={n} defaultValue={sp[n] ?? ''} aria-label={label} className={sel}><option value="">{label}: all</option>{list.map((x) => <option key={x}>{x}</option>)}</select>;
 

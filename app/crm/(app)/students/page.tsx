@@ -1,8 +1,10 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { StudentSearch } from '@/components/crm/StudentSearch';
 import { ActionForm, Submit } from '@/components/crm/forms';
 import { CheckAll } from '@/components/crm/records';
 import { Empty } from '@/components/crm/ui';
-import { approveFormAction, bulkClassAction, saveViewAction } from '@/app/crm/records-actions';
+import { approveFormAction, bulkClassAction, facultyAccessAction, saveViewAction } from '@/app/crm/records-actions';
 import { LiveRefresh } from '@/components/LiveRefresh';
 import { ApprovalBadge, ConcessionQueue } from '@/components/crm/recordBits';
 import { canDecideConcession, concessionsFor, staleDocumentCount } from '@/lib/studentRecords/extras';
@@ -11,7 +13,7 @@ import { todayIST } from '@/lib/dates';
 import { getRecordStore } from '@/lib/records';
 import { canManageSignups } from '@/lib/app/pendingAdmin';
 import { completeness, feeSummary, normPhone, withAutoFields } from '@/lib/studentRecords/calc';
-import { srViews } from '@/lib/studentRecords/collections';
+import { srRecent, srViews } from '@/lib/studentRecords/collections';
 import { CAMPUSES, CLASSES, SECTIONS, STREAM_SHORT, STUDENT_STATUSES, TRACKS } from '@/lib/studentRecords/fields';
 import * as R from '@/lib/studentRecords/service';
 import { SignupTools } from './SignupTools';
@@ -31,7 +33,23 @@ export default async function StudentsPage({ searchParams: sp }: { searchParams:
   const office = canManageSignups(user);
   if (!R.recordsAvailable()) return <Empty>Student Records needs the Supabase database.</Empty>;
   const all = await R.listStudents();
-  const readable = (await Promise.all(all.map(async (s) => ((await R.canReadStudent(user, s)) ? s : null)))).filter(Boolean) as R.StudentRec[];
+  const ownOnly = await R.facultyOwnSectionsOnly();
+  const readable = (await Promise.all(all.map(async (s) => ((await R.canReadStudent(user, s, ownOnly)) ? s : null)))).filter(Boolean) as R.StudentRec[];
+  const teacher = ['faculty', 'class_teacher'].includes(user.roles[0]);
+  const mineIds = teacher ? new Set((await Promise.all(readable.map(async (s) => ((await R.isOwnStudent(user, s)) ? s.id : null)))).filter(Boolean) as string[]) : null;
+
+  // ---- search: a Register Number / Application Number opens the student directly; filters never apply to a search
+  const rawQ = (sp.q ?? '').trim().slice(0, 60);
+  let notice: string | null = null;
+  if (rawQ) {
+    const cid = R.normCid(rawQ), app = rawQ.toUpperCase().replace(/\s+/g, '');
+    const exact = all.find((s) => s.collegeId === cid) ?? all.find((s) => (s.applicationNo ?? '').toUpperCase() === app);
+    await R.logAccess(user, exact?.id ?? null, `search:${rawQ}`);
+    if (exact && readable.some((s) => s.id === exact.id)) redirect(`/crm/students/${exact.collegeId}`);
+    if (exact) notice = `${exact.collegeId} is not in your sections. Ask the Academic Coordinator.`;
+    else if (/^BJC/i.test(rawQ) && /\d{4}$/.test(cid)) notice = `No student found with register number ${cid}. Check the number.`;
+  }
+  const recent = (await srRecent.list(getRecordStore(), { k1: user.id, limit: 50 })).map((r) => r.data).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 5);
   const fees = R.canSeeFees(user);
   const [pays, settings, views] = await Promise.all([fees ? R.allPayments() : Promise.resolve([]), R.feeSettings(), srViews.list(getRecordStore(), { k1: user.id })]);
   const today = todayIST();
@@ -40,10 +58,17 @@ export default async function StudentsPage({ searchParams: sp }: { searchParams:
     const f = fees ? feeSummary(p, pays.filter((x) => x.studentId === s.id || x.leadId === s.leadId), settings.termDates, today) : null;
     return { s, p, f };
   });
-  const q = (sp.q ?? '').trim().toLowerCase().slice(0, 60);
+  const q = rawQ.toLowerCase();
   const qPhone = normPhone(q);
-  const filtered = rows.filter(({ s, p, f }) => {
+  const filtersOn = ['campus', 'cls', 'stream', 'section', 'track', 'status', 'stay', 'fee', 'test', 'approval'].some((k) => sp[k]);
+  const filtered = notice ? [] : rows.filter(({ s, p, f }) => {
     const v = (x: unknown) => String(x ?? '');
+    if (q) { // a search looks across every campus, class, stream, section, track and status
+      const phones = [p.student?.mobile, p.father?.mobile, p.mother?.mobile, p.guardian?.mobile].map((x) => normPhone(x));
+      return [s.fullName, s.collegeId ?? '', s.applicationNo ?? ''].some((x) => x.toLowerCase().includes(q)) || (s.collegeId ?? '').replace(/-/g, '').toLowerCase().includes(q.replace(/[-\s]/g, '')) || (qPhone.length >= 4 && phones.some((x) => x.includes(qPhone)));
+    }
+    // browsing: teachers start with their own sections; any filter widens to everything they can read
+    if (mineIds && !sp.all && !filtersOn && !mineIds.has(s.id)) return false;
     if (sp.campus && v(p.class?.campus ?? p.admission?.campus) !== sp.campus) return false;
     if (sp.cls && v(p.class?.cls ?? p.admission?.admissionClass) !== sp.cls) return false;
     if (sp.stream && v(p.class?.stream) !== sp.stream && !v(p.admission?.stream).startsWith(sp.stream)) return false;
@@ -56,9 +81,7 @@ export default async function StudentsPage({ searchParams: sp }: { searchParams:
     if (sp.test === '1' && !s.isTest) return false;
     if (sp.test === '0' && s.isTest) return false;
     if (sp.approval && s.approval !== sp.approval) return false;
-    if (!q) return true;
-    const phones = [p.student?.mobile, p.father?.mobile, p.mother?.mobile, p.guardian?.mobile].map((x) => normPhone(x));
-    return [s.fullName, s.collegeId ?? '', s.applicationNo ?? ''].some((x) => x.toLowerCase().includes(q)) || (qPhone.length >= 4 && phones.some((x) => x.includes(qPhone)));
+    return true;
   });
   const colsel = sp.colsel as unknown as string | string[] | undefined;
   const cols = (colsel ? ([] as string[]).concat(colsel).flatMap((x) => x.split(',')) : DEFAULT_COLS).filter((c): c is Col => c in COLUMNS && (fees || !['fee', 'pending'].includes(c)));
@@ -97,7 +120,7 @@ export default async function StudentsPage({ searchParams: sp }: { searchParams:
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-3xl text-heading">Students</h1>
-          <p className="text-sm text-muted" data-testid="students-count">{filtered.length} of {readable.length} students{readable.length !== all.length ? ' (your sections)' : ''}</p>
+          <p className="text-sm text-muted" data-testid="students-count">{rawQ ? `${filtered.length} match${filtered.length === 1 ? '' : 'es'} for “${rawQ}”` : `${filtered.length} of ${readable.length} students${mineIds && !filtersOn && !sp.all ? ' · showing your sections' : ''}`}</p>
         </div>
         <div className="flex flex-wrap gap-2 text-sm" data-testid="students-toolbar">
           {R.canImport(user) && <Link href="/crm/students/new" className="btn-primary py-1.5">+ Add student</Link>}
@@ -120,8 +143,27 @@ export default async function StudentsPage({ searchParams: sp }: { searchParams:
       {decider && concessions.length > 0 && <ConcessionQueue rows={concessions} names={new Map(all.map((x) => [x.id, `${x.collegeId} · ${x.fullName}`]))} />}
       {office && <details open={!!sp.view} className="rounded-2xl border border-line bg-surface p-3" data-testid="signup-tools"><summary className="cursor-pointer text-sm font-semibold">Student sign-ups and older import tools</summary><SignupTools user={user} view={sp.view ?? 'pending'} /></details>}
 
-      <form method="get" className="flex flex-wrap items-end gap-2" role="search">
-        <input name="q" defaultValue={sp.q ?? ''} placeholder="Name, register no., application no. or phone" aria-label="Search students" className="input w-72 py-2 text-sm" data-testid="students-search" />
+      <section className="space-y-2 rounded-2xl border border-line bg-surface p-4">
+        <StudentSearch initial={rawQ} />
+        {notice && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-900 dark:bg-red-950/40 dark:text-red-200" data-testid="search-notice">{notice}</p>}
+        {recent.length > 0 && (
+          <p className="flex flex-wrap items-center gap-1.5 text-xs" data-testid="recent-students"><span className="text-muted">Recently opened:</span>
+            {recent.map((r) => <Link key={r.studentId} href={`/crm/students/${r.collegeId}`} className="rounded-full border border-line px-2 py-0.5 hover:bg-bg"><span className="font-mono">{r.collegeId}</span> {r.name}</Link>)}
+          </p>
+        )}
+        {mineIds && !rawQ && <p className="text-xs text-muted">Type any Register Number to open that student. Students outside your sections open read-only.{!sp.all && !filtersOn && <> <Link href="/crm/students?all=1" className="underline">Browse all students</Link></>}</p>}
+      </section>
+      {(user.roles.includes('super_admin') || user.roles.includes('developer')) && (
+        <ActionForm action={facultyAccessAction} reset={false} className="flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-surface px-3 py-2 text-sm">
+          <span className="font-semibold">Teacher access:</span>
+          <label className="flex items-center gap-1.5"><input type="checkbox" name="ownOnly" value="1" defaultChecked={ownOnly} className="h-4 w-4 accent-maroon" data-testid="own-only" /> Teachers see only their own sections</label>
+          <Submit className="btn-outline py-1 text-xs">Save</Submit>
+          <span className="text-xs text-muted">Off: teachers open any student by Register Number, read-only outside their sections.</span>
+        </ActionForm>
+      )}
+      <details open={filtersOn} className="rounded-2xl border border-line bg-surface p-3" data-testid="more-filters">
+        <summary className="cursor-pointer text-sm font-semibold">More filters {filtersOn ? '(on)' : '(for browsing lists; all set to “All”)'}</summary>
+      <form method="get" className="mt-2 flex flex-wrap items-end gap-2">
         {opts('campus', 'Campus', CAMPUSES)}{opts('cls', 'Class', CLASSES)}{opts('stream', 'Stream', STREAM_SHORT)}{opts('section', 'Section', SECTIONS)}{opts('track', 'Track', TRACKS)}{opts('status', 'Status', STUDENT_STATUSES)}
         <select name="stay" defaultValue={sp.stay ?? ''} aria-label="Stay" className={sel}><option value="">Hostel / day: all</option><option value="hostel">Hostel</option><option value="day">Day scholar</option></select>
         {fees && <select name="fee" defaultValue={sp.fee ?? ''} aria-label="Fee status" className={sel}><option value="">Fee status: all</option>{['Paid', 'Partially Paid', 'Overdue', 'Not Paid'].map((x) => <option key={x}>{x}</option>)}</select>}
@@ -130,9 +172,10 @@ export default async function StudentsPage({ searchParams: sp }: { searchParams:
         <details className="relative"><summary className="btn-outline cursor-pointer py-2 text-sm">Columns</summary>
           <div className="absolute z-20 mt-1 grid w-56 gap-1 rounded-xl border border-line bg-surface p-2 text-sm shadow">{(Object.keys(COLUMNS) as Col[]).filter((c) => fees || !['fee', 'pending'].includes(c)).map((c) => <label key={c} className="flex gap-2"><input type="checkbox" name="colsel" value={c} defaultChecked={cols.includes(c)} className="accent-maroon" />{COLUMNS[c]}</label>)}</div>
         </details>
-        <button className="btn-primary py-2 text-sm">Search</button>
-        <Link href="/crm/students" className="pb-2 text-sm underline">Clear</Link>
+        <button className="btn-primary py-2 text-sm">Apply filters</button>
+        <Link href="/crm/students" className="pb-2 text-sm underline" data-testid="clear-filters">Clear filters</Link>
       </form>
+      </details>
           <div className="flex flex-wrap items-center gap-2 text-xs">
         {views.length > 0 && <span className="text-muted">Saved views:</span>}
         {views.map((v) => <Link key={v.id} href={`/crm/students?${v.data.query}`} className="rounded-full border border-line px-2 py-0.5 hover:bg-bg">{v.data.name}</Link>)}
