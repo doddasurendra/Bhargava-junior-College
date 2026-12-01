@@ -11,6 +11,8 @@ export const maxDuration = 120;
 export async function GET(req: Request) {
   const u = await staffForRecords();
   if (isResp(u)) return u;
+  // the card prints the emergency number: only roles that may see contact details (not teachers)
+  if (!R.tabsFor(u).includes('personal')) return new Response('ID cards are printed by the admin office.', { status: 403 });
   const q = new URL(req.url);
   const list = (await readableRecords(u, q.searchParams.get('ids'))).slice(0, 400);
   const rows = await Promise.all(list.map(async (s) => {

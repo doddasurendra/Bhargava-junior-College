@@ -224,7 +224,7 @@ export default async function StudentsPage({ searchParams: sp }: { searchParams:
               <label className="flex items-center gap-1 pb-2"><input type="checkbox" name="promote" value="1" className="accent-maroon" /> Promote XI → XII</label>
               <label><span className="label">New academic year</span><input name="academicYear" placeholder="2027-28" className="input py-1.5" /></label>
               <Submit className="btn-outline py-1.5 text-sm">Apply</Submit>
-              <a href={`/api/crm/students/id-cards?ids=${shown.map((r) => r.s.id).join(',')}`} className="btn-outline py-1.5 text-sm">ID cards (this page)</a>
+              {R.tabsFor(user).includes('personal') && <a href={`/api/crm/students/id-cards?ids=${shown.map((r) => r.s.id).join(',')}`} className="btn-outline py-1.5 text-sm">ID cards (this page)</a>}
               {R.canDelete(user) && <button type="submit" formAction="/api/crm/students/password-slips" formMethod="post" formTarget="_blank" formEncType="multipart/form-data" className="btn-outline py-1.5 text-sm" data-testid="gen-passwords">Generate passwords → slips (ticked)</button>}
             </div>
           )}

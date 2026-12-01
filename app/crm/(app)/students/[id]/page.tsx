@@ -70,7 +70,7 @@ export default async function Student360({ params, searchParams }: { params: { i
           {R.canEditSection(user, 'student') && <Link href={`${base}?tab=personal&edit=student`} className="btn-primary py-1.5 text-sm" data-testid="s360-edit">Edit / Update</Link>}
           {R.canDelete(user) && <Link href={`${base}#delete`} className="btn-outline py-1.5 text-sm text-maroon">Delete</Link>}
           <a href={`/api/crm/students/${s.collegeId}/pdf`} className="btn-outline py-1.5 text-sm">Print record (PDF)</a>
-          <a href={`/api/crm/students/id-cards?ids=${s.id}`} className="btn-outline py-1.5 text-sm">ID card</a>
+          {tabs.includes('personal') && <a href={`/api/crm/students/id-cards?ids=${s.id}`} className="btn-outline py-1.5 text-sm">ID card</a>}
           <a href={`/api/crm/students/export?ids=${s.id}`} className="btn-outline py-1.5 text-sm">Excel</a>
         </div>
       </div>

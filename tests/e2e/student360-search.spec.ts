@@ -31,6 +31,9 @@ test('faculty: Register Number only → Student 360 opens (no filters); Enter, n
   for (const hidden of ['Fees', 'Documents', 'Address', 'Medical & Safety', 'Personal & Parents']) expect(tabs).not.toContain(hidden);
   await expect(p.locator('body')).not.toContainText(/\b[6-9]\d{9}\b/); // no full phone number anywhere
   await p.screenshot({ path: path.join(SHOTS, '360-search-faculty-result.png'), fullPage: true });
+  // the ID card prints the emergency number: not for teachers
+  await expect(p.getByRole('link', { name: 'ID card' })).toHaveCount(0);
+  expect((await p.request.get(`/api/crm/students/id-cards?ids=all`)).status()).toBe(403);
   // Enter key, lower case without dashes
   await p.goto('/crm/students');
   await p.getByTestId('student-search-input').fill('bjc2027jee0023');
