@@ -237,7 +237,7 @@ export async function ask(user: Staff, question: string): Promise<Answer> {
   if (!q) return { kind: 'none', text: 'Type a College ID, a student name or a question.' };
   const intent = parseQuery(q);
   // A Register Number on its own → the Student Records summary (per role) with a link to Student 360°
-  const rec = /^\s*BJC-?\d{4}-?(JEE|NEET)-?\d{1,4}\s*$/i.test(q) ? await recordAnswer(user, q) : null;
+  const rec = /^\s*BJC-?(\d{4}-?(JEE|NEET)-?\d{1,4}|TEST-?\d{4,})\s*$/i.test(q) ? await recordAnswer(user, q) : null;
   const { result, studentIds } = rec ?? (await answer(user, intent));
   const entry = {
     actorId: user.id,
