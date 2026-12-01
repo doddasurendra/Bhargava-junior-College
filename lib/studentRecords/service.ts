@@ -185,10 +185,11 @@ export async function allPayments(): Promise<PaymentRec[]> {
   }
   return out.map(toPay);
 }
-export async function nextReceiptNo(year = todayIST().slice(0, 4)) {
+/** Real receipts use the college series; test students use TEST/RCPT/… so tests never consume real receipt numbers. */
+export async function nextReceiptNo(year = todayIST().slice(0, 4), test = false) {
   const { receiptPrefix } = await feeSettings();
-  const n = ok(await sb().rpc('next_counter', { p_key: `sr_receipt:${year}` })) as number;
-  return `${receiptPrefix}/${year}/${String(n).padStart(5, '0')}`;
+  const n = ok(await sb().rpc('next_counter', { p_key: test ? `sr_receipt_test:${year}` : `sr_receipt:${year}` })) as number;
+  return `${test ? 'TEST/RCPT' : receiptPrefix}/${year}/${String(n).padStart(5, '0')}`;
 }
 export interface PaymentInput { paidOn: string; amount: number; mode: string; reference: string | null; component: string; term: string; remarks: string | null }
 export async function addPayment(u: Staff, studentId: string, p: PaymentInput): Promise<PaymentRec> {
@@ -197,7 +198,7 @@ export async function addPayment(u: Staff, studentId: string, p: PaymentInput): 
   if (!s) throw new RecordsError('Student not found.');
   if (!(p.amount > 0 && p.amount <= 1_000_000)) throw new RecordsError('Amount must be between ₹1 and ₹10,00,000.');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(p.paidOn) || p.paidOn > todayIST()) throw new RecordsError('Enter the payment date (not in the future).');
-  const receipt = await nextReceiptNo(p.paidOn.slice(0, 4));
+  const receipt = await nextReceiptNo(p.paidOn.slice(0, 4), s.isTest);
   const txn = `TXN-${p.paidOn.slice(0, 4)}-${receipt.split('/').pop()}`;
   const row = ok(await sb().from('payments').insert({ lead_id: s.leadId, student_id: s.id, amount: Math.round(p.amount), mode: modeToDb(p.mode), reference: p.reference, paid_on: p.paidOn, status: 'approved', recorded_by: u.id, approved_by: u.id, approved_at: now(), receipt_no: receipt, receipt_at: now(), txn_id: txn, component: p.component, term: p.term, collected_by_name: u.fullName, remarks: p.remarks, is_test: s.isTest }).select('*').single()) as Row;
   await history(s.id, u, [{ section: 'payments', field: receipt, action: 'payment', new: `₹${p.amount} ${p.mode} ${p.component} ${p.term}` }]);

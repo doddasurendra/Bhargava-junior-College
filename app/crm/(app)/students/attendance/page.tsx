@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Attendance' };
 
 /** One screen per section and day (prompt §3 bulk actions, §7.8): mark, monthly report, shortage list (< 75 %). */
-export default async function AttendancePage({ searchParams: sp }: { searchParams: { campus?: string; cls?: string; stream?: string; section?: string; date?: string; month?: string } }) {
+export default async function AttendancePage({ searchParams: sp }: { searchParams: { campus?: string; cls?: string; stream?: string; section?: string; date?: string; month?: string; test?: string } }) {
   const user = await requireStaff();
   if (!R.canAttendance(user)) notFound();
   const date = /^\d{4}-\d{2}-\d{2}$/.test(sp.date ?? '') && sp.date! <= todayIST() ? sp.date! : todayIST();
@@ -23,6 +23,8 @@ export default async function AttendancePage({ searchParams: sp }: { searchParam
   const all = (await Promise.all((await R.listStudents()).map(async (s) => ((await R.canReadStudent(user, s)) ? s : null)))).filter(Boolean) as R.StudentRec[];
   const inSection = all.filter((s) => {
     const p = R.effectiveProfile(s);
+    if (sp.test === '1' && !s.isTest) return false;
+    if (sp.test === '0' && s.isTest) return false;
     return (!sp.campus || p.class?.campus === sp.campus) && (!sp.cls || p.class?.cls === sp.cls) && (!sp.stream || p.class?.stream === sp.stream) && (!sp.section || p.class?.section === sp.section);
   });
   const chosen = !!(sp.campus || sp.cls || sp.section);

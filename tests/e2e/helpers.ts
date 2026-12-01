@@ -42,7 +42,8 @@ export async function studentIdLogin(page: Page, collegeId: string, password: st
   // Register Number + Name + Password: the QA student's name comes from .data/qa-family.json
   const famFile = path.join(process.cwd(), '.data', 'qa-family.json');
   const fam = existsSync(famFile) ? JSON.parse(readFileSync(famFile, 'utf8')) : null;
-  await f.locator('input[name=name]').fill(name ?? (fam?.collegeId === collegeId ? fam.studentName : ''));
+  const same = (a: string, b: string) => a.toUpperCase().replace(/[\s-]/g, '') === b.toUpperCase().replace(/[\s-]/g, '');
+  await f.locator('input[name=name]').fill(name ?? (fam?.collegeId && same(fam.collegeId, collegeId) ? fam.studentName : ''));
   await f.locator('input[name=password]').fill(password);
   await f.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL((u) => !u.pathname.startsWith('/app/login'), { timeout: 60_000 });

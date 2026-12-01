@@ -127,7 +127,8 @@ describe('assistant turns', () => {
     const r0 = await session.assistantTurn({ text: 'hi' }); // fallback (no client): starts a session
     if ('error' in r0) throw new Error(r0.error);
     await session.giveConsent(r0.c, r0.t);
-    const date = '2026-12-01';
+    // a week ahead, so the slot is always in the future (a fixed date broke when that day arrived)
+    const date = new Date(Date.now() + 7 * 86_400_000 + 5.5 * 3_600_000).toISOString().slice(0, 10);
     agent.__setClientForTests(
       fakeClient([
         call('book_visit', { name: 'Padma', phone: '9876533333', date, slot: '10:00', program: 'neet', family_size: 2 }),
@@ -135,7 +136,7 @@ describe('assistant turns', () => {
         text('Booked, and a counsellor will join shortly.'),
       ]),
     );
-    const r = await session.assistantTurn({ c: r0.c, t: r0.t, text: 'Book 1 Dec 10 am for me, Padma, 9876533333, and I want to talk to someone' });
+    const r = await session.assistantTurn({ c: r0.c, t: r0.t, text: 'Book next week 10 am for me, Padma, 9876533333, and I want to talk to someone' });
     if ('error' in r) throw new Error(r.error);
     expect(r.live).toBe(true);
     const [lead] = await repo.listLeads({ q: '9876533333' });

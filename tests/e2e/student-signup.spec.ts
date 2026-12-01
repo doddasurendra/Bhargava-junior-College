@@ -18,7 +18,11 @@ test.setTimeout(4 * 60_000);
 const SHOTS = path.join(os.homedir(), 'Desktop', 'BJC-screenshots');
 mkdirSync(SHOTS, { recursive: true });
 const PW = qaStudentPassword(qa?.otpCode ?? '');
-const NEW_ID = 'BJC-TEST-0002', NEW_NAME = 'QA Workflow Student 5620', DOB = '2010-06-15';
+// a QA student without an app login, made by admission-workflow (run without QA_FAMILY): .data/qa-signup-target.json
+const TARGET = path.join(process.cwd(), '.data', 'qa-signup-target.json');
+const target = existsSync(TARGET) ? JSON.parse(readFileSync(TARGET, 'utf8')) : null;
+test.skip(!target, 'Run QA_RUN_WORKFLOW=1 admission-workflow first (writes .data/qa-signup-target.json)');
+const NEW_ID: string = target?.collegeId ?? '', NEW_NAME: string = target?.name ?? '', DOB: string = target?.dob ?? '2010-06-15';
 const NEW_PW = `Wf${Date.now().toString(36)}9x`;
 
 async function phone(browser: Browser) {
@@ -77,7 +81,7 @@ test('wrong DOB / unknown College ID → the same generic message; existing acco
   const generic = 'These details don’t match our records. Check your College ID and date of birth, or contact the admin office.';
   await fill(p, { name: NEW_NAME, id: NEW_ID, dob: '2010-06-16', pw: NEW_PW });
   await expect(p.locator('form [role=alert]')).toHaveText(generic);
-  await fill(p, { name: NEW_NAME, id: 'BJC-2027-JEE-9999', dob: DOB, pw: NEW_PW });
+  await fill(p, { name: NEW_NAME, id: 'BJC-TEST-9999', dob: DOB, pw: NEW_PW });
   await expect(p.locator('form [role=alert]')).toHaveText(generic);
   await fill(p, { name: qa.studentName, id: qa.collegeId, dob: qa.dob, pw: NEW_PW });
   await expect(p.locator('form [role=alert]')).toContainText('An account already exists for this College ID.');
@@ -87,7 +91,7 @@ test('wrong DOB / unknown College ID → the same generic message; existing acco
 
 test('correct details create the account (no email) and sign the student in; signing up again says it exists; sign-in works, wrong password fails', async ({ browser }) => {
   const p = await phone(browser);
-  await fill(p, { name: 'qa workflow  student 5620', id: NEW_ID.toLowerCase(), dob: DOB, pw: NEW_PW });
+  await fill(p, { name: NEW_NAME.toLowerCase().replace(' student ', '  student '), id: NEW_ID.toLowerCase(), dob: DOB, pw: NEW_PW });
   await p.waitForURL(/\/app(\?welcome=1)?$/, { timeout: 60_000 });
   if (new URL(p.url()).pathname.startsWith('/app/consent')) await p.goto('/app?welcome=1');
   await expect(p.getByText('Account created.')).toBeVisible();
@@ -96,12 +100,13 @@ test('correct details create the account (no email) and sign the student in; sig
   const q = await phone(browser);
   await fill(q, { name: NEW_NAME, id: NEW_ID, dob: DOB, pw: NEW_PW });
   await expect(q.locator('form [role=alert]')).toContainText('already exists');
-  await studentIdLogin(q, NEW_ID, NEW_PW);
+  await studentIdLogin(q, NEW_ID, NEW_PW, NEW_NAME);
   await expect(q.locator('body')).toContainText(NEW_ID);
   await q.context().close();
   const w = await phone(browser);
   await w.goto('/app/login?as=student');
   await w.locator('input[name=collegeId]').fill(NEW_ID);
+  await w.locator('input[name=name]').fill(NEW_NAME);
   await w.locator('input[name=password]').fill(NEW_PW + 'x');
   await w.getByRole('button', { name: 'Sign in' }).click();
   await expect(w.locator('body')).toContainText(/incorrect/i);
@@ -114,8 +119,7 @@ test('QA student: older password still signs in (moved into Supabase Auth); pare
     const c = await browser.newContext();
     const o = await c.newPage();
     await staffLogin(o, staffFor('admin_office'));
-    await o.goto('/crm/students');
-    await o.getByRole('link', { name: new RegExp(qa.studentName) }).first().click();
+    await o.goto(`/crm/students/${qa.collegeId}?tab=notes`);
     const st = o.getByTestId('student-account-status');
     if ((await st.innerText()) !== 'Active') { await o.getByRole('button', { name: 'Enable account' }).click(); await expect(st).toHaveText('Active', { timeout: 30_000 }); }
     // and the usual QA password (an interrupted run may have left a temporary one)
@@ -140,6 +144,7 @@ test('QA student: older password still signs in (moved into Supabase Auth); pare
   await resetWith(r, code, tmp);
   await r.goto('/app/login?as=student');
   await r.locator('input[name=collegeId]').fill(qa.collegeId);
+  await r.locator('input[name=name]').fill(qa.studentName);
   await r.locator('input[name=password]').fill(PW);
   await r.getByRole('button', { name: 'Sign in' }).click();
   await expect(r.locator('body')).toContainText(/incorrect/i); // old password no longer works
@@ -149,7 +154,8 @@ test('QA student: older password still signs in (moved into Supabase Auth); pare
   const ctx = await browser.newContext();
   const o = await ctx.newPage();
   await staffLogin(o, staffFor('admin_office'));
-  const sid = await (async () => { await o.goto('/crm/students'); await o.getByRole('link', { name: new RegExp(qa.studentName) }).first().click(); await o.waitForURL(/\/crm\/students\/[^/?]+$/); return o.url(); })();
+  const sid = `/crm/students/${qa.collegeId}?tab=notes`;
+  await o.goto(sid);
   await expect(o.getByTestId('student-account-status')).toHaveText('Active');
   await o.getByRole('button', { name: 'Reset password (one-time code)' }).click();
   const msg = await o.getByText(/One-time code \d{6}/).innerText();
@@ -166,6 +172,7 @@ test('QA student: older password still signs in (moved into Supabase Auth); pare
   const b = await phone(browser);
   await b.goto('/app/login?as=student');
   await b.locator('input[name=collegeId]').fill(qa.collegeId);
+  await b.locator('input[name=name]').fill(qa.studentName);
   await b.locator('input[name=password]').fill(PW);
   await b.getByRole('button', { name: 'Sign in' }).click();
   await expect(b.locator('body')).toContainText('This account is blocked');

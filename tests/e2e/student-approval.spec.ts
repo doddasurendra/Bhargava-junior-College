@@ -7,45 +7,46 @@ import { staffFor, staffLogin } from './helpers';
 /** Approval of the imported records + the items built after the first report. QA_RUN_RECORDS=1 (live, Test data). */
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(8 * 60_000);
-// The Excel students are real college records since 1 Dec 2026: these tests edit them (payments, concessions,
-// attendance, passwords), so they also need QA_ALLOW_REAL_DATA=1 and are meant for a staging copy.
-test.skip(process.env.QA_ALLOW_REAL_DATA !== '1', 'Edits real student records: run only on a staging copy (QA_ALLOW_REAL_DATA=1)');
+// Test students only (BJC-TEST-…, from tests/e2e/student-records.spec.ts): real records are never edited.
 test.skip(process.env.QA_RUN_RECORDS !== '1', 'Set QA_RUN_RECORDS=1');
 const SHOTS = path.join(os.homedir(), 'Desktop', 'BJC-screenshots');
 mkdirSync(SHOTS, { recursive: true });
 const as = async (browser: Browser, role: string) => { const p = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage(); await staffLogin(p, staffFor(role)); return p; };
 
-test('admission office: View / Edit / Approve / Delete buttons; approve one, then approve all pending', async ({ browser }) => {
+test('admission office: View / Edit / Approve / Delete buttons; reject, approve one, approve ticked (test students only)', async ({ browser }) => {
   const p = await as(browser, 'admission_office');
-  await p.goto('/crm/students?approval=pending');
-  await expect(p.getByTestId('pending-banner')).toBeVisible();
-  const before = Number((await p.getByTestId('pending-banner').locator('b').innerText()).trim());
-  console.log('pending before', before);
+  // only test students (BJC-TEST-…, imported by student-records.spec): never real records
+  await p.goto('/crm/students?test=1');
+  const table = p.getByTestId('students-table');
+  await expect(table).toBeVisible();
+  const n = await table.locator('tbody tr').count();
+  await table.locator('thead input[type=checkbox]').check();
+  await p.getByTestId('approval-bar').locator('input[name=note]').fill('QA reset before the approval test');
+  await p.getByRole('button', { name: 'Reject ticked' }).click();
+  await expect(p.getByTestId('list-msg')).toHaveText(`${n} records rejected`, { timeout: 120_000 });
   const row = p.getByTestId('students-table').locator('tbody tr').first();
   for (const name of ['View', 'Edit', 'Delete']) await expect(row.getByRole('link', { name, exact: true })).toBeVisible();
   await expect(row.getByTestId('row-approve')).toBeVisible();
-  await expect(p.getByTestId('approve-all')).toBeVisible();
   await p.screenshot({ path: path.join(SHOTS, 'approval-buttons.png') });
   const id = await row.getByTestId('reg-link').innerText();
+  expect(id).toMatch(/^BJC-TEST-/);
   await row.getByTestId('row-approve').click();
   await expect(p.getByTestId('list-msg')).toHaveText('1 record approved', { timeout: 60_000 });
   await p.goto(`/crm/students/${id}`);
   await expect(p.getByTestId('approval-badge').first()).toHaveText('Approved');
   await expect(p.getByTestId('s360-edit')).toBeVisible();
   await p.screenshot({ path: path.join(SHOTS, 'approval-360-actions.png') });
-  await p.goto('/crm/students?approval=pending');
-  await p.getByTestId('approve-all').click();
-  await expect(p.getByTestId('list-msg')).toHaveText(`${before - 1} records approved`, { timeout: 120_000 });
-  await p.goto('/crm/students?approval=pending');
-  await expect(p.getByTestId('pending-banner')).toHaveCount(0);
-  await p.goto('/crm/students?approval=approved');
-  expect(Number((await p.getByTestId('students-count').innerText()).split(' ')[0])).toBeGreaterThanOrEqual(50);
-  await p.screenshot({ path: path.join(SHOTS, 'approval-all-approved.png') });
-  writeFileSync(path.join(process.cwd(), '.data', 'approval-results.json'), JSON.stringify({ before, approvedOne: id }, null, 2));
+  await p.goto('/crm/students?test=1&approval=rejected');
+  const left = await p.getByTestId('students-table').locator('tbody tr').count();
+  await p.getByTestId('students-table').locator('thead input[type=checkbox]').check();
+  await p.getByTestId('approve-ticked').click();
+  await expect(p.getByTestId('list-msg')).toHaveText(`${left} record${left === 1 ? '' : 's'} approved`, { timeout: 120_000 });
+  await p.goto('/crm/students?test=1&approval=rejected');
+  await expect(p.getByText('No students match.')).toBeVisible();
+  writeFileSync(path.join(process.cwd(), '.data', 'approval-results.json'), JSON.stringify({ tested: n, approvedOne: id, approvedTicked: left }, null, 2));
 });
-
 test('concession: accounts requests, principal approves, committed fee drops', async ({ browser }) => {
-  const id = 'BJC-2027-JEE-0005';
+  const id = 'BJC-TEST-1005';
   const a = await as(browser, 'accounts');
   await a.goto(`/crm/students/${id}?tab=fees`);
   const before = await a.getByTestId('fee-committed-fee').innerText();
@@ -68,13 +69,13 @@ test('hostel beds, global search, biometric CSV', async ({ browser }) => {
   expect(Number(await p.getByTestId('beds-occupied').innerText())).toBeGreaterThan(10);
   await p.screenshot({ path: path.join(SHOTS, 'hostel-beds.png'), fullPage: true });
   await p.goto('/crm/students');
-  await p.getByTestId('global-search').locator('input').fill('Yash');
+  await p.getByTestId('global-search').locator('input').fill('Test Yash');
   await p.getByTestId('global-search').locator('input').press('Enter');
-  await expect(p.getByTestId('search-students')).toContainText('BJC-2027-NEET-0001');
+  await expect(p.getByTestId('search-students')).toContainText('BJC-TEST-2001');
   const c = await as(browser, 'academic_coordinator');
-  await c.goto('/crm/students/attendance');
+  await c.goto('/crm/students/attendance?test=1');
   await c.getByTestId('biometric').locator('summary').click();
-  const csv = 'Register Number,Date,Check-In,Check-Out\nBJC-2027-NEET-0001,2026-11-27,08:20,16:30\nBJC-2027-JEE-0001,27/11/2026,09:05,16:30\nBJC-9999-JEE-0001,2026-11-27,08:00,16:00\n';
+  const csv = 'Register Number,Date,Check-In,Check-Out\nBJC-TEST-2001,2026-11-27,08:20,16:30\nBJC-TEST-1001,27/11/2026,09:05,16:30\nBJC-9999-JEE-0001,2026-11-27,08:00,16:00\n';
   await c.getByTestId('biometric').locator('input[type=file]').setInputFiles({ name: 'bio.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
   await c.getByTestId('biometric').getByRole('button', { name: 'Import' }).click();
   await expect(c.getByText(/Biometric import: 2 marks over 1 day.*Skipped 1/)).toBeVisible({ timeout: 60_000 });

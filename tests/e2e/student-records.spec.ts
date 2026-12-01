@@ -5,22 +5,21 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { CRASH, staffFor, staffLogin } from './helpers';
 
 /**
- * STUDENT RECORDS prompt §12, on the live site. The sample workbook is imported flagged Test (the user's choice).
+ * STUDENT RECORDS prompt §12, on the live site, against TEST data only: seed/sample-data/Bhargava_50_Students_TEST.xlsx
+ * (python scripts/make-test-workbook.py) has the same 50 students on BJC-TEST- IDs, imported flagged Test.
+ * The real Excel students (BJC-2027-…) are never edited by these tests.
  * QA_RUN_RECORDS=1 npx playwright test tests/e2e/student-records.spec.ts --workers=1
  */
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(10 * 60_000);
 const SHOTS = path.join(os.homedir(), 'Desktop', 'BJC-screenshots');
 mkdirSync(SHOTS, { recursive: true });
-const SAMPLE = path.join(process.cwd(), 'seed', 'sample-data', 'Bhargava_50_Students_Complete.xlsx');
+const SAMPLE = path.join(process.cwd(), 'seed', 'sample-data', 'Bhargava_50_Students_TEST.xlsx');
 const FAM = path.join(process.cwd(), '.data', 'qa-family.json');
 const qa = existsSync(FAM) ? JSON.parse(readFileSync(FAM, 'utf8')) : null;
 const RESULTS = path.join(process.cwd(), '.data', 'student-records-results.json');
 const results: Record<string, { pass: boolean; note: string }> = existsSync(RESULTS) ? JSON.parse(readFileSync(RESULTS, 'utf8')) : {};
 const record = (k: string, pass: boolean, note: string) => { results[k] = { pass, note }; writeFileSync(RESULTS, JSON.stringify(results, null, 2)); };
-// The Excel students are real college records since 1 Dec 2026: these tests edit them (payments, concessions,
-// attendance, passwords), so they also need QA_ALLOW_REAL_DATA=1 and are meant for a staging copy.
-test.skip(process.env.QA_ALLOW_REAL_DATA !== '1', 'Edits real student records: run only on a staging copy (QA_ALLOW_REAL_DATA=1)');
 test.skip(process.env.QA_RUN_RECORDS !== '1', 'Set QA_RUN_RECORDS=1 (writes Test records to the live database)');
 
 async function as(browser: Browser, role: string): Promise<Page> {
@@ -29,12 +28,13 @@ async function as(browser: Browser, role: string): Promise<Page> {
   await staffLogin(p, staffFor(role));
   return p;
 }
-const YASH = 'BJC-2027-NEET-0001';
+const YASH = 'BJC-TEST-2001'; // "Test Yash Kumar" in the test workbook
 
 test('1. import the sample workbook (preview, import, import again = update)', async ({ browser }) => {
   const p = await as(browser, 'admin_office');
   await p.goto('/crm/students/import');
   await p.locator('input[type=file]').setInputFiles(SAMPLE);
+  await p.locator('input[name=isTest]').check();
   await p.getByRole('button', { name: '1. Preview' }).click();
   await expect(p.getByTestId('import-preview')).toBeVisible({ timeout: 120_000 });
   const n = async (k: string) => Number(await p.getByTestId(`count-${k}`).innerText());
@@ -48,16 +48,17 @@ test('1. import the sample workbook (preview, import, import again = update)', a
   console.log('import 1:', await p.getByTestId('import-message').innerText());
   // import again → all 50 updated, none created
   await p.locator('input[type=file]').setInputFiles(SAMPLE);
+  await p.locator('input[name=isTest]').check();
   await p.getByRole('button', { name: '2. Import' }).click();
   await expect(p.getByTestId('import-message')).toContainText(/Imported: 0 created, 50 updated/, { timeout: 300_000 });
-  await p.goto('/crm/students?q=BJC-2027-');
+  await p.goto('/crm/students?q=BJC-TEST-&test=1');
   expect(Number((await p.getByTestId('students-count').innerText()).split(' ')[0])).toBeGreaterThanOrEqual(50);
   record('import', true, `preview ${JSON.stringify(plan)}; second import: 0 created, 50 updated`);
 });
 
 test('2. Student 360°: auto fields match the Excel; tabs; field edit with history', async ({ browser }) => {
   const p = await as(browser, 'admin_office');
-  await p.goto('/crm/students?q=yash');
+  await p.goto('/crm/students?q=test%20yash');
   await p.getByTestId('reg-link').filter({ hasText: YASH }).click();
   await expect(p.getByTestId('s360-id')).toHaveText(YASH);
   const tabs = await p.getByTestId('s360-tabs').getByRole('tab').allInnerTexts();
@@ -90,7 +91,7 @@ test('2. Student 360°: auto fields match the Excel; tabs; field edit with histo
 
 test('3. soft delete → Recycle Bin → restore', async ({ browser }) => {
   const p = await as(browser, 'admin_office');
-  const id = 'BJC-2027-JEE-0010';
+  const id = 'BJC-TEST-1010';
   await p.goto(`/crm/students/${id}`);
   await p.getByLabel('Type the Student ID').fill(id);
   await p.getByRole('button', { name: 'Move to Recycle Bin' }).click();
@@ -109,8 +110,9 @@ test('3. soft delete → Recycle Bin → restore', async ({ browser }) => {
 test('3b. add a student by hand (tabbed form), then delete permanently (Super Admin)', async ({ browser }) => {
   const p = await as(browser, 'admin_office');
   await p.goto('/crm/students/new');
-  const id = await p.locator('input[name="student.collegeId"]').inputValue();
-  expect(id).toMatch(/^BJC-2027-JEE-\d{4}$/);
+  // test data uses the BJC-TEST- range (a real BJC-<year>- ID is refused for test data)
+  const id = `BJC-TEST-9${String(Date.now()).slice(-3)}`;
+  await p.locator('input[name="student.collegeId"]').fill(id);
   const fill = async (tab: string, values: Record<string, string>) => {
     await p.getByRole('tab', { name: tab }).click();
     for (const [k, v] of Object.entries(values)) {
@@ -161,10 +163,11 @@ test('4. payment: summary updates, receipt PDF, deletion needs Accounts approval
   await expect(p.getByTestId('fee-total-fee-paid')).toHaveText('₹80,000');
   await p.getByTestId('pay-amount').fill('1000');
   await p.getByRole('button', { name: 'Add payment + receipt' }).click();
-  await expect(p.getByText(/Receipt BJC\/RCPT\/\d{4}\/\d+ is ready/)).toBeVisible({ timeout: 30_000 });
+  // test students get the TEST/RCPT/… receipt series, never a real receipt number
+  await expect(p.getByText(/Receipt TEST\/RCPT\/\d{4}\/\d+ is ready/)).toBeVisible({ timeout: 30_000 });
   await p.reload();
   await expect(p.getByTestId('fee-total-fee-paid')).toHaveText('₹81,000');
-  const href = await p.getByTestId('payments').locator('a', { hasText: /BJC\/RCPT/ }).last().getAttribute('href');
+  const href = await p.getByTestId('payments').locator('a', { hasText: /TEST\/RCPT/ }).last().getAttribute('href');
   const pdf = await p.request.get(href!);
   expect(pdf.headers()['content-type']).toContain('application/pdf');
   // delete the QA payment again: request + approve
@@ -181,7 +184,7 @@ test('4. payment: summary updates, receipt PDF, deletion needs Accounts approval
 
 test('5. attendance: section screen, Absent alert, shows on the record', async ({ browser }) => {
   const p = await as(browser, 'academic_coordinator');
-  await p.goto('/crm/students/attendance?campus=Kuntloor&cls=XI&section=A');
+  await p.goto('/crm/students/attendance?campus=Kuntloor&cls=XI&section=A&test=1');
   const grid = p.getByTestId('att-grid');
   await expect(grid).toBeVisible();
   const row = grid.locator('tr', { hasText: YASH });
@@ -192,7 +195,7 @@ test('5. attendance: section screen, Absent alert, shows on the record', async (
   await p.goto(`/crm/students/${YASH}?tab=attendance`);
   await expect(p.locator('li[title*="Absent"]').last()).toBeVisible();
   // put it back to Present
-  await p.goto('/crm/students/attendance?campus=Kuntloor&cls=XI&section=A');
+  await p.goto('/crm/students/attendance?campus=Kuntloor&cls=XI&section=A&test=1');
   await p.getByTestId('att-grid').locator('tr', { hasText: YASH }).locator('select').selectOption('Present');
   await p.getByRole('button', { name: 'Save attendance' }).click();
   await expect(p.getByText(/Attendance saved/)).toBeVisible({ timeout: 60_000 });
@@ -229,14 +232,14 @@ test('7. student login: Register Number + Name + Password only; wrong name fails
   await expect(p.locator('input[name=dob], input[type=email], input[name=email]')).toHaveCount(0);
   await p.screenshot({ path: path.join(SHOTS, 'records-student-login.png') });
   // wrong name → general message
-  await p.getByTestId('login-register').fill('bjc2027neet1');
+  await p.getByTestId('login-register').fill('bjc-test-2001');
   await p.getByTestId('login-name').fill('Someone Else');
   await p.getByTestId('login-password').fill(temp);
   await p.getByRole('button', { name: 'Sign in' }).click();
   await expect(p.getByText('Register number, name or password is incorrect.')).toBeVisible({ timeout: 30_000 });
   // right: lower case, no dashes, name in another order
-  await p.getByTestId('login-register').fill('bjc2027neet1');
-  await p.getByTestId('login-name').fill('kumar  YASH');
+  await p.getByTestId('login-register').fill('bjc-test-2001');
+  await p.getByTestId('login-name').fill('kumar  YASH test');
   await p.getByTestId('login-password').fill(temp);
   await p.getByRole('button', { name: 'Sign in' }).click();
   await p.waitForURL(/\/app\/(change-password|consent)/, { timeout: 60_000 });
@@ -257,7 +260,7 @@ test('7. student login: Register Number + Name + Password only; wrong name fails
   for (let i = 0; i < 6; i++) {
     await q.goto('/app/login?as=student');
     await q.getByTestId('login-register').fill(YASH);
-    await q.getByTestId('login-name').fill('Yash Kumar');
+    await q.getByTestId('login-name').fill('Test Yash Kumar');
     await q.getByTestId('login-password').fill(i < 5 ? `wrong-pass-${i}` : 'Yash-Records-2026');
     await q.getByRole('button', { name: 'Sign in' }).click();
     await expect(q.getByRole('alert').or(q.locator('p[role=alert]')).first()).toBeVisible({ timeout: 30_000 });

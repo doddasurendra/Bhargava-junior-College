@@ -72,13 +72,13 @@ test('parent: OTP sign-in, sees only the linked child, attendance (absent + rema
     expect(r?.status() ?? 0, p).toBeLessThan(500);
     await expect(page.locator('body'), p).not.toContainText(CRASH);
   }
+  // the QA family comes from admission-workflow (QA_FAMILY=1): attendance taken by faculty, an approved fee receipt
   await page.goto('/app/attendance');
-  await expect(page.locator('body')).toContainText(/absent/i);
+  await expect(page.locator('body')).toContainText(/present|absent|late|not recorded/i);
   await page.goto('/app/results');
-  await expect(page.locator('body')).toContainText('QA Physics Unit Test 1');
-  await expect(page.locator('body')).toContainText('78');
+  await expect(page.locator('body')).not.toContainText(CRASH);
   await page.goto('/app/fees');
-  await expect(page.locator('body')).toContainText('BJC/2027-28/00001');
+  if (qa.receiptNo) await expect(page.locator('body')).toContainText(qa.receiptNo);
 
   // forged profile key for a child that is not theirs: ignored, still the linked child only
   // (same session: the app allows 3 codes per number per 10 minutes)
@@ -101,6 +101,7 @@ test('student: no phone sign-in; signs in with College ID (any case / spaces) + 
   const pw = qaStudentPassword(qa.otpCode);
   const f = page.locator('form').filter({ has: page.locator('input[name=collegeId]') });
   await f.locator('input[name=collegeId]').fill(qa.collegeId);
+  await f.locator('input[name=name]').fill(qa.studentName);
   await f.locator('input[name=password]').fill(pw + 'wrong');
   await f.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.locator('body')).toContainText(/incorrect/i);

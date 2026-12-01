@@ -1,5 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { staffFor, staffLogin } from './helpers';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { qaStudentPassword, staffFor, staffLogin } from './helpers';
 
 /**
  * The whole admission → College ID → academics workflow across eight staff roles, on a fresh QA family each run:
@@ -12,7 +14,15 @@ test.skip(process.env.QA_RUN_WORKFLOW !== '1', 'set QA_RUN_WORKFLOW=1 (creates a
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(10 * 60_000);
 
-const phone = `90000${String(92000 + Math.floor(Math.random() * 7999))}`; // QA range +91 90000 92xxx
+// QA_FAMILY=1 builds the QA family used by family.spec and friends: parent +91 90000 99101 (a test sign-in number),
+// student "QA Test Student" (gets a BJC-TEST- College ID), then the student's app login, written to .data/qa-family.json.
+// Without it: a fresh "QA Workflow Student ####" (no app login), written to .data/qa-signup-target.json for student-signup.spec.
+const FAMILY = process.env.QA_FAMILY === '1';
+const phone = FAMILY ? '9000099101' : `90000${String(92000 + Math.floor(Math.random() * 7999))}`; // QA range +91 90000 92xxx
+const studentName = FAMILY ? 'QA Test Student' : `QA Workflow Student ${phone.slice(-4)}`;
+const DOB = '2010-06-15';
+let receiptNo = '';
+let collegeId = '';
 const parentName = `QA Workflow Parent ${phone.slice(-4)}`;
 let leadUrl = '';
 let studentId = '';
@@ -141,6 +151,7 @@ test('7. accounts approves the payment, confirms the fee and issues the receipt'
     await fee.getByRole('button', { name: 'Confirm fee payment' }).click();
     await p.getByRole('button', { name: 'Generate official receipt' }).click({ timeout: 30_000 });
     await expect(p.locator('body')).toContainText(/BJC\/\d{4}-\d{2}\/\d{5}/, { timeout: 30_000 });
+    receiptNo = /BJC\/\d{4}-\d{2}\/\d{5}/.exec(await p.locator('body').innerText())![0];
   });
 });
 
@@ -148,8 +159,8 @@ test('8. admin office creates the student record (DOB, guardian mobile) and the 
   await as(browser, 'admin_office', async (p) => {
     await p.goto(leadUrl);
     const f = form(p, 'input[name=fullName]');
-    await f.locator('input[name=fullName]').fill(`QA Workflow Student ${phone.slice(-4)}`);
-    await f.locator('input[name=dob]').fill('2010-06-15');
+    await f.locator('input[name=fullName]').fill(studentName);
+    await f.locator('input[name=dob]').fill(DOB);
     await f.locator('select[name=gender]').selectOption('female');
     await f.locator('select[name=program]').selectOption('iit-jee');
     await f.locator('select[name=stay]').selectOption('day');
@@ -157,7 +168,9 @@ test('8. admin office creates the student record (DOB, guardian mobile) and the 
     await f.locator('input[name=guardianPhone]').fill(phone);
     await f.getByRole('button', { name: 'Create student record' }).click();
     await p.getByRole('button', { name: 'Generate College ID' }).click({ timeout: 30_000 });
-    await expect(p.locator('body')).toContainText(/BJC-\d{4}-JEE-\d{4}/, { timeout: 30_000 });
+    // QA students get the test range (BJC-TEST-####), never a real BJC-<year>- College ID
+    await expect(p.locator('body')).toContainText(/BJC-TEST-\d{4}/, { timeout: 30_000 });
+    collegeId = /BJC-TEST-\d{4}/.exec(await p.locator('body').innerText())![0];
     // a College ID locks the sign-offs: nothing left to sign
     await expect(p.locator('input[name=stage]')).toHaveCount(0);
   });
@@ -167,7 +180,7 @@ test('9. exam cell allots the student to the QA batch; faculty takes attendance'
   await as(browser, 'academic_coordinator', async (p) => {
     await p.goto('/crm/academics');
     const f = p.locator('form').filter({ has: p.locator('select[name=studentId]') }).filter({ has: p.locator('select[name=batchId]') }).first();
-    const opt = f.locator('select[name=studentId] option').filter({ hasText: phone.slice(-4) });
+    const opt = f.locator('select[name=studentId] option').filter({ hasText: FAMILY ? collegeId : phone.slice(-4) }).first();
     studentId = (await opt.getAttribute('value'))!;
     await f.locator('select[name=studentId]').selectOption(studentId);
     const batch = await f.locator('select[name=batchId] option').filter({ hasText: 'QA JEE 1A' }).getAttribute('value');
@@ -183,4 +196,25 @@ test('9. exam cell allots the student to the QA batch; faculty takes attendance'
     // first save of the day: "Attendance saved"; a later save the same day is an audited correction
     await toast(p, /Attendance saved|Register corrected/);
   });
+});
+
+test('10. the student creates the app login (QA family) or the record is kept for the sign-up test', async ({ page }) => {
+  expect(collegeId).toMatch(/^BJC-TEST-\d{4}$/);
+  if (!FAMILY) {
+    writeFileSync(path.join(process.cwd(), '.data', 'qa-signup-target.json'), JSON.stringify({ collegeId, name: studentName, dob: DOB }, null, 2));
+    return;
+  }
+  const file = path.join(process.cwd(), '.data', 'qa-family.json');
+  const old = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
+  expect(old.otpCode, '.data/qa-family.json must hold the QA test sign-in code').toBeTruthy();
+  await page.goto('/app/register/student');
+  await page.locator('input[name=name]').fill(studentName);
+  await page.locator('input[name=collegeId]').fill(collegeId);
+  await page.locator('input[name=dob]').fill(DOB);
+  await page.locator('input[name=password]').fill(qaStudentPassword(old.otpCode));
+  await page.locator('input[name=confirm]').fill(qaStudentPassword(old.otpCode));
+  await page.locator('input[name=consent]').check();
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await page.waitForURL((u) => !u.pathname.startsWith('/app/register'), { timeout: 60_000 });
+  writeFileSync(file, JSON.stringify({ ...old, numbers: { ...(old.numbers ?? {}), parent: `+91${phone}`, student: '+919000099102' }, collegeId, dob: DOB, studentName, receiptNo }, null, 2));
 });
