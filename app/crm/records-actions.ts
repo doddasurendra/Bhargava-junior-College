@@ -212,3 +212,7 @@ export async function approveFormAction(opts: { studentId?: string; status: 'app
   const back = s(fd, 'back').startsWith('/crm/students') ? s(fd, 'back') : '/crm/students';
   redirect(`${back}${back.includes('?') ? '&' : '?'}msg=${encodeURIComponent(msg)}`);
 }
+export const purgeAllTestAction = async (_: ActionState, fd: FormData) => run(async () => {
+  const r = await R.purgeAllTestData(await requireStaff(), s(fd, 'confirm'));
+  return `Deleted ${r.students} test student${r.students === 1 ? '' : 's'} and ${r.pendingSignups} test sign-up${r.pendingSignups === 1 ? '' : 's'} permanently.`;
+}, '/crm/students/bin');

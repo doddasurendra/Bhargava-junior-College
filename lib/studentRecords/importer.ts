@@ -97,7 +97,8 @@ export async function planImport(fileName: string, bytes: Buffer, o: { isTest: b
     const seen = new Set<string>();
     for (const r of body) {
       const cid = normCid(r.get('Student ID'));
-      if (!/^BJC-\d{4}-(JEE|NEET)-\d{4}$/.test(cid)) { err(sheet, r.n, r.get('Student ID'), 'Student ID must look like BJC-2027-JEE-0001.'); continue; }
+      if (!/^(BJC-\d{4}-(JEE|NEET)-\d{4}|BJC-TEST-\d{4,})$/.test(cid)) { err(sheet, r.n, r.get('Student ID'), 'Student ID must look like BJC-2027-JEE-0001 (or BJC-TEST-0001 for test data).'); continue; }
+      if (o.isTest && /^BJC-\d{4}-/.test(cid)) { err(sheet, r.n, cid, 'Test data must use BJC-TEST- Student IDs, never the real BJC-<year>- range.'); continue; }
       if (seen.has(cid)) { err(sheet, r.n, cid, 'Duplicate Student ID in this sheet.'); continue; }
       seen.add(cid);
       if (sheet !== 'Student Profile' && !profiles.has(cid)) { err(sheet, r.n, cid, 'Student ID is not on the Student Profile sheet.'); continue; }

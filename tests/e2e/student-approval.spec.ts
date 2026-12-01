@@ -7,6 +7,9 @@ import { staffFor, staffLogin } from './helpers';
 /** Approval of the imported records + the items built after the first report. QA_RUN_RECORDS=1 (live, Test data). */
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(8 * 60_000);
+// The Excel students are real college records since 1 Dec 2026: these tests edit them (payments, concessions,
+// attendance, passwords), so they also need QA_ALLOW_REAL_DATA=1 and are meant for a staging copy.
+test.skip(process.env.QA_ALLOW_REAL_DATA !== '1', 'Edits real student records: run only on a staging copy (QA_ALLOW_REAL_DATA=1)');
 test.skip(process.env.QA_RUN_RECORDS !== '1', 'Set QA_RUN_RECORDS=1');
 const SHOTS = path.join(os.homedir(), 'Desktop', 'BJC-screenshots');
 mkdirSync(SHOTS, { recursive: true });

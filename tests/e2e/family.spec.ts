@@ -6,7 +6,7 @@ import { CRASH, expectHealthy, qaStudentPassword, studentIdLogin } from './helpe
 /**
  * Student & Parent app with the QA family (docs/qa/TEST_ACCOUNTS.md): needs the deployment to have
  * TEST_OTP_NUMBERS / TEST_OTP_CODE set (lib/testOtp.ts) and .data/qa-family.json with the same code.
- * The QA student BJC-2027-JEE-0001 was admitted through the real CRM workflow (tests/e2e/admission-workflow).
+ * The QA student (BJC-TEST-…, recreated by admission-workflow since 1 Dec 2026) was admitted through the real CRM workflow (tests/e2e/admission-workflow).
  */
 const FILE = path.join(process.cwd(), '.data', 'qa-family.json');
 const qa = existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8')) : null;

@@ -6,8 +6,8 @@ import { qaStudentPassword, staffFor, staffLogin, studentIdLogin } from './helpe
 
 /**
  * Simple student sign-up on production. Uses the two QA students:
- *  - BJC-2027-JEE-0001 (QA Test Student): already has an account → "already exists"; parent + office reset; block.
- *  - BJC-2027-JEE-0002 (QA Workflow Student 5620): no account yet → a real sign-up (Supabase Auth user is created).
+ *  - BJC-TEST-0001 (QA Test Student; QA data lives in the BJC-TEST- range since 1 Dec 2026): already has an account → "already exists"; parent + office reset; block.
+ *  - BJC-TEST-0002 (QA Workflow Student 5620): no account yet → a real sign-up (Supabase Auth user is created).
  * The QA student's password is put back to its usual value at the end.
  */
 const FAM = path.join(process.cwd(), '.data', 'qa-family.json');
@@ -18,7 +18,7 @@ test.setTimeout(4 * 60_000);
 const SHOTS = path.join(os.homedir(), 'Desktop', 'BJC-screenshots');
 mkdirSync(SHOTS, { recursive: true });
 const PW = qaStudentPassword(qa?.otpCode ?? '');
-const NEW_ID = 'BJC-2027-JEE-0002', NEW_NAME = 'QA Workflow Student 5620', DOB = '2010-06-15';
+const NEW_ID = 'BJC-TEST-0002', NEW_NAME = 'QA Workflow Student 5620', DOB = '2010-06-15';
 const NEW_PW = `Wf${Date.now().toString(36)}9x`;
 
 async function phone(browser: Browser) {

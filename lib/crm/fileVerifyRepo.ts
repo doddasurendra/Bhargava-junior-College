@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { STAGES } from '../admission';
 import { cmsBlock, pushAudit, tx, type DB, type FileLead } from '../store/file';
 import { RepoConflict, type VerifyRepo } from './types';
-import { collegeIdCounterKey, formatCollegeId, formatReceiptNo, GATE_STAGES, receiptCounterKey, reversalCascade, type VerifyStage } from './verification';
+import { collegeIdCounterKey, formatCollegeId, formatReceiptNo, isTestStudentName, testCollegeId, GATE_STAGES, receiptCounterKey, reversalCascade, type VerifyStage } from './verification';
 
 const stageIdx = (s: string) => STAGES.findIndex((x) => x.key === s);
 
@@ -106,7 +106,12 @@ export function createFileVerifyRepo(): VerifyRepo {
         if (!student) throw new RepoConflict('There is no student record.');
         if (student.collegeId) throw new RepoConflict('A College ID has already been issued.');
         const cc = cmsBlock(db, 'numbering').collegeId;
-        const id = formatCollegeId(student.program, next(db, collegeIdCounterKey(student.program, cc)), cc);
+        // demo / QA students (name "QA …", or a demo seed run) get BJC-TEST-#### and never use the real range;
+        // a number already in use (e.g. set by an import) is skipped
+        const testId = isTestStudentName(student.fullName) || process.env.BJC_DEMO_SEED === '1';
+        const taken = (x: string) => db.students.some((s) => s.collegeId === x) || db.leads.some((l) => (l as { collegeId?: string | null }).collegeId === x);
+        let id = '';
+        for (let i = 0; i < 1000 && (!id || taken(id)); i++) id = testId ? testCollegeId(next(db, 'college_id:TEST')) : formatCollegeId(student.program, next(db, collegeIdCounterKey(student.program, cc)), cc);
         student.collegeId = id;
         // The College ID unlocks the Student & Parent app (§7.4): the primary guardian gets access now.
         if (!db.guardians.some((g) => g.studentId === student.id && g.phone === student.guardianPhone)) {

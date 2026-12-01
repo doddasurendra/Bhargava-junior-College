@@ -120,7 +120,7 @@ export function validateSection(section: string, values: Record<string, unknown>
     const age = ageOn(String(values.dob), today);
     if (age < 14 || age > 25) e.dob = `Age ${age}: date of birth must give an age of 14–25 years.`;
   }
-  if (section === 'student' && values.collegeId && !/^BJC-\d{4}-(JEE|NEET)-\d{4}$/i.test(String(values.collegeId))) e.collegeId = 'Format: BJC-2027-JEE-0001 or BJC-2027-NEET-0001.';
+  if (section === 'student' && values.collegeId && !/^(BJC-\d{4}-(JEE|NEET)-\d{4}|BJC-TEST-\d{4,})$/i.test(String(values.collegeId))) e.collegeId = 'Format: BJC-2027-JEE-0001, BJC-2027-NEET-0001, or BJC-TEST-0001 for test data.';
   if (section === 'ssc') {
     const o = num(values.marksObtained), m = num(values.maxMarks);
     if (o !== null && m !== null && o > m) e.marksObtained = 'SSC marks obtained cannot be more than the maximum.';

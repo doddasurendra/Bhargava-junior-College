@@ -185,7 +185,13 @@ export function formatCollegeId(program: string, seq: number, cfg: NumberingCfg[
     .replace('{SEQ}', String(seq).padStart(cfg.seqDigits, '0'));
 }
 
-export const collegeIdCounterKey = (program: string, cfg: NumberingCfg['collegeId']) => `college_id:${cfg.year}:${cfg.programCodes[program]}`;
+/** Demo / QA / test students use their own range, never BJC-<year>-…: BJC-TEST-0001, BJC-TEST-0002 … */
+export const TEST_ID_RE = /^BJC-TEST-\d{4,}$/i;
+export const REAL_ID_RE = /^BJC-\d{4}-[A-Z]+-\d{4}$/i;
+export const testCollegeId = (seq: number) => `BJC-TEST-${String(seq).padStart(4, '0')}`;
+export const isTestStudentName = (name: string) => /^\s*qa\s/i.test(name);
+
+export const collegeIdCounterKey =(program: string, cfg: NumberingCfg['collegeId']) => `college_id:${cfg.year}:${cfg.programCodes[program]}`;
 
 export function formatReceiptNo(seq: number, cfg: NumberingCfg['receipt']): string {
   return `${cfg.prefix}/${cfg.academicYear}/${String(seq).padStart(cfg.seqDigits, '0')}`;

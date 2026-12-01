@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ActionForm, Submit } from '@/components/crm/forms';
 import { Empty } from '@/components/crm/ui';
-import { purgeAction, restoreAction } from '@/app/crm/records-actions';
+import { purgeAction, purgeAllTestAction, restoreAction } from '@/app/crm/records-actions';
 import { requireStaff } from '@/lib/crm/auth';
 import * as R from '@/lib/studentRecords/service';
 
@@ -20,6 +20,12 @@ export default async function BinPage({ searchParams }: { searchParams: { moved?
       <Link href="/crm/students" className="text-sm text-muted underline">← Students</Link>
       <h1 className="font-display text-3xl text-heading">Recycle Bin</h1>
       {searchParams.moved && <p role="status" className="rounded-xl bg-green-50 px-3 py-2 text-sm text-green-900">The student was moved to the Recycle Bin.</p>}
+      {R.canPurge(user) && (
+        <details className="rounded-2xl border border-maroon/40 bg-surface p-3" data-testid="purge-all-test"><summary className="cursor-pointer text-sm font-semibold text-maroon dark:text-gold">Delete all test data…</summary>
+          <p className="mt-1 text-xs text-muted">Permanently removes every student marked Test (and BJC-TEST- IDs) with all linked data, plus test sign-ups. Real students are never touched.</p>
+          <ActionForm action={purgeAllTestAction} className="mt-2 flex flex-wrap gap-2"><input name="confirm" required placeholder="Type DELETE ALL TEST DATA" className="input py-1.5 text-sm" /><Submit className="btn-outline py-1.5 text-sm text-maroon">Delete all test data</Submit></ActionForm>
+        </details>
+      )}
       <p className="text-sm text-muted">Deleted students are hidden everywhere for 30 days and can be restored with all their data. After 30 days the Super Admin may delete them permanently.</p>
       {rows.length === 0 ? <Empty>The Recycle Bin is empty.</Empty> : (
         <table className="table-base text-sm" data-testid="bin-table">

@@ -143,7 +143,10 @@ execFileSync(process.execPath, ['--disable-warning=MODULE_TYPELESS_PACKAGE_JSON'
   manifest.waMessages = db.waMessages.filter(demo).map((w: Any) => id(w.id));
   manifest.importBatches = db.importBatches.filter(demo).map((b: Any) => id(b.id));
   for (const [c, rows] of Object.entries(db.records as Record<string, Any[]>)) { const ids = rows.filter(demo).map((r) => id(r.id)); if (ids.length) manifest.records[c] = ids; }
-  manifest.counters = ['college_id:2027:JEE', 'college_id:2027:NEET', 'receipt:2027-28'];
+  manifest.counters = ['college_id:TEST', 'receipt:2027-28'];
+  // demo data must never carry real-range College IDs (BJC-<year>-…): those belong to real admissions and imports
+  const realRange = db.students.filter(demo).filter((s: Any) => /^BJC-\d{4}-/.test(String(s.collegeId ?? '')));
+  if (realRange.length) throw new Error(`Refusing to seed: ${realRange.length} demo students use real-range IDs (e.g. ${realRange[0].collegeId}). Re-run npm run seed:demo to get BJC-TEST- IDs.`);
   await saveManifest();
 
   console.log('Uploading…');

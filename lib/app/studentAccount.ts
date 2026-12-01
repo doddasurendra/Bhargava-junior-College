@@ -250,6 +250,10 @@ export async function signUp(i: SignUpInput, ip: string | null): Promise<SignUpR
   }
   const errs = signUpFieldErrors(i);
   if (Object.keys(errs).length) { const [f, m] = Object.entries(errs)[0]; throw new StudentAccountError(m, f); }
+  // QA / test sign-ups never use real Register Numbers (BJC-<year>-…); the BJC-TEST- range is always test data
+  const qaName = /^\s*qa\s/i.test(i.name);
+  if (qaName && /^BJC-\d{4}-/i.test(collegeId)) throw new StudentAccountError('Test sign-ups (names starting with "QA") must use a BJC-TEST- Register Number.', 'collegeId');
+  const testSignup = qaName || /^BJC-TEST-/i.test(collegeId);
   const dob = normDob(i.dob)!;
   const name = i.name.trim().replace(/\s+/g, ' ');
   const same = (n: string, d: string) => d === dob && nameSimilarity(name, n) >= NAME_MATCH;
@@ -276,11 +280,11 @@ export async function signUp(i: SignUpInput, ip: string | null): Promise<SignUpR
   const kase: 'B' | 'C' | 'E' = !s && !pendings.length ? 'B' : s && !realCred ? 'C' : 'E';
   const conflictType = kase === 'B' ? null : kase === 'C' ? 'record_mismatch' : s ? 'duplicate_account' : 'duplicate_signup';
   const tempId = tempIdOf();
-  const rec = await pendingSignups.put(st(), { fullName: name, collegeId, dob, tempId, case: kase, conflictType, conflictStudentId: s?.id ?? null, status: 'pending', linkedStudentId: null, resolution: null, decidedBy: null, decidedAt: null, isTest: false, source: 'self-signup', createdAt: now(), messages: [] });
+  const rec = await pendingSignups.put(st(), { fullName: name, collegeId, dob, tempId, case: kase, conflictType, conflictStudentId: s?.id ?? null, status: 'pending', linkedStudentId: null, resolution: null, decidedBy: null, decidedAt: null, isTest: testSignup, source: 'self-signup', createdAt: now(), messages: [] });
   const pendingStudentId = `pending-${rec.id}`;
   try {
     const pw = await backend().create(tempId, pendingStudentId, i.password);
-    await studentCredentials.put(st(), { ...blankCred, collegeId, studentId: pendingStudentId, ...pw, createdAt: now(), source: 'self-signup', pendingId: rec.id, authLogin: tempId });
+    await studentCredentials.put(st(), { ...blankCred, collegeId, studentId: pendingStudentId, ...pw, createdAt: now(), source: 'self-signup', pendingId: rec.id, authLogin: tempId, isTest: testSignup });
   } catch (e) {
     await pendingSignups.remove(st(), rec.id).catch(() => undefined);
     throw e;

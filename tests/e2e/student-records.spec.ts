@@ -18,6 +18,9 @@ const qa = existsSync(FAM) ? JSON.parse(readFileSync(FAM, 'utf8')) : null;
 const RESULTS = path.join(process.cwd(), '.data', 'student-records-results.json');
 const results: Record<string, { pass: boolean; note: string }> = existsSync(RESULTS) ? JSON.parse(readFileSync(RESULTS, 'utf8')) : {};
 const record = (k: string, pass: boolean, note: string) => { results[k] = { pass, note }; writeFileSync(RESULTS, JSON.stringify(results, null, 2)); };
+// The Excel students are real college records since 1 Dec 2026: these tests edit them (payments, concessions,
+// attendance, passwords), so they also need QA_ALLOW_REAL_DATA=1 and are meant for a staging copy.
+test.skip(process.env.QA_ALLOW_REAL_DATA !== '1', 'Edits real student records: run only on a staging copy (QA_ALLOW_REAL_DATA=1)');
 test.skip(process.env.QA_RUN_RECORDS !== '1', 'Set QA_RUN_RECORDS=1 (writes Test records to the live database)');
 
 async function as(browser: Browser, role: string): Promise<Page> {

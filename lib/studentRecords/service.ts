@@ -334,6 +334,9 @@ export async function createStudent(u: Staff, sections: Record<string, Record<st
   }
   const cid = normCid(String(stu.collegeId));
   if (await getStudentRec(cid, true)) throw new RecordsError(`Student ID ${cid} already exists.`);
+  // test data lives in its own range: BJC-TEST-… is always test; test records never take a real BJC-<year>- ID
+  if (/^BJC-TEST-/.test(cid)) o = { ...o, isTest: true };
+  else if (o.isTest) throw new RecordsError('Test students use BJC-TEST- Student IDs (e.g. BJC-TEST-0001), never the real BJC-<year>- range.');
   if (stu.applicationNo) {
     const dup = ok(await sb().from('students').select('id').ilike('application_no', String(stu.applicationNo).trim())) as Row[];
     if (dup.length) throw new RecordsError(`Application Number ${stu.applicationNo} is already used.`);
@@ -536,4 +539,23 @@ export async function bulkClassUpdate(u: Staff, studentIds: string[], patch: { s
 
 function touch(s: StudentRec) {
   try { revalidatePath('/crm/students'); revalidatePath(`/crm/students/${s.collegeId}`); revalidatePath('/app'); } catch { /* outside a request (CLI import) */ }
+}
+
+// ---------------------------------------------------------------- "Delete all test data" (Super Admin)
+/** Every student flagged Test (is_test or the Test flag, BJC-TEST- IDs), with all linked data, permanently. */
+export async function purgeAllTestData(u: Staff, confirmWord: string) {
+  if (!canPurge(u)) throw new RecordsError('Only the Super Admin deletes all test data.');
+  if (confirmWord.trim().toUpperCase() !== 'DELETE ALL TEST DATA') throw new RecordsError('Type DELETE ALL TEST DATA to confirm.');
+  const flagged = new Set((await studentFlags.list(st())).filter((f) => f.data.isTest).map((f) => f.data.studentId));
+  const all = [...(await listStudents()), ...(await listStudents({ deleted: true }))];
+  const targets = all.filter((s) => s.isTest || flagged.has(s.id) || /^BJC-TEST-/.test(s.collegeId ?? ''));
+  let n = 0;
+  for (const s of targets) {
+    if (!s.deletedAt) ok(await sb().from('students').update({ deleted_at: now(), deleted_by: u.id, delete_reason: 'Delete all test data' }).eq('id', s.id));
+    await purge(u, s.id, s.collegeId ?? '', 'DELETE FOREVER');
+    n++;
+  }
+  const pend = (await getRecordStore().list<{ isTest?: boolean }>('pending_signups')).filter((p) => p.data.isTest);
+  for (const p of pend) await getRecordStore().remove('pending_signups', p.id);
+  return { students: n, pendingSignups: pend.length };
 }

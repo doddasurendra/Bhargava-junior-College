@@ -89,7 +89,7 @@ const isDemo = (v: unknown) => typeof v === 'string' && v.startsWith('demo-');
 const demoRow = (r: Any) => isDemo(r.id) || r.seedBatch === SEED || isDemo(r.leadId) || isDemo(r.studentId) || isDemo(r.conversationId);
 for (const k of Object.keys(db)) if (Array.isArray(db[k])) db[k] = db[k].filter((r: Any) => !(r && typeof r === 'object' && demoRow(r)));
 for (const c of Object.keys(db.records)) db.records[c] = db.records[c].filter((r: Any) => !isDemo(r.id) && r.seedBatch !== SEED);
-for (const k of Object.keys(db.counters)) if (k.startsWith('college_id:2027:') || k.startsWith('receipt:2027')) delete db.counters[k];
+for (const k of Object.keys(db.counters)) if (k === 'college_id:TEST' || k.startsWith('receipt:2027')) delete db.counters[k];
 
 function save() {
   const tmp = `${FILE}.seed.tmp`;
@@ -413,7 +413,10 @@ allStudents.forEach((l, idx) => {
   else if (l !== ananyaLead) { if (g === 'male' && bh < BOYS_HOSTEL) { stay = 'hostel'; bh++; } else if (g === 'female' && gh < GIRLS_HOSTEL) { stay = 'hostel'; gh++; } }
   const isJ = l.program === 'iit-jee';
   const n = isJ ? ++jSeq : ++nSeq;
-  const collegeId = `BJC-2027-${isJ ? 'JEE' : 'NEET'}-${String(n).padStart(4, '0')}`;
+  // demo students never use the real BJC-<year>-… range (those IDs belong to real admissions / imports)
+  const collegeId = `BJC-TEST-${String(jSeq + nSeq).padStart(4, '0')}`;
+  if (/^BJC-\d{4}-/.test(collegeId)) throw new Error(`Refusing to seed: demo College ID ${collegeId} is in the real range.`);
+  void n;
   const d0 = -Math.max(15, Math.min(daysBack(l.createdAt) - 3, 40));
   signOff(l, 'application', atDay(d0, '11:00'));
   docs(l, atDay(d0, '12:00'), 'verified');
@@ -429,8 +432,8 @@ allStudents.forEach((l, idx) => {
   db.students.push(s);
   students.push({ ...s, lead: l, d0 });
 });
-db.counters['college_id:2027:JEE'] = 20;
-db.counters['college_id:2027:NEET'] = 20;
+// demo students take BJC-TEST-0001…; the real college_id:<year>:<code> counters are left alone
+db.counters['college_id:TEST'] = jSeq + nSeq;
 const rahul = students[0];
 const ananya = students.find((s) => s.lead === ananyaLead)!;
 ananya.stay = 'day';
@@ -690,7 +693,7 @@ for (let i = 0; i < 300; i++) {
   const created = atDay(-int(0, 50), randTime());
   db.waMessages.push({ id: did('wa'), leadId: l.id, to: l.phone, template: t, body: `Sample ${t.replace('bjc_', '').replace(/_/g, ' ')} message for ${l.parentName}.`, providerId: `dev-demo-${i}`, error: null, dedupeKey: `demo:${t}:${l.id}:${i}`, createdBy: null, status: pick(['sent', 'delivered', 'read']), createdAt: created, seedBatch: SEED });
 }
-const QUERIES: [string, string, string][] = [['BJC-2027-JEE-0001', 'principal', 'staff-principal'], ['students below 75% attendance', 'principal', 'staff-principal'], ['fee defaulters this month', 'accounts', 'staff-accounts'], ['list all Hot leads not called today', 'admission_manager', 'staff-manager'], ['hostel students out this weekend', 'hostel_warden', 'staff-naresh']];
+const QUERIES: [string, string, string][] = [['BJC-TEST-0001', 'principal', 'staff-principal'], ['students below 75% attendance', 'principal', 'staff-principal'], ['fee defaulters this month', 'accounts', 'staff-accounts'], ['list all Hot leads not called today', 'admission_manager', 'staff-manager'], ['hostel students out this weekend', 'hostel_warden', 'staff-naresh']];
 for (let i = 0; i < 25; i++) { const [q, role, actor] = QUERIES[i % QUERIES.length]; const iso = atDay(-int(1, 20), randTime()); rec('ai_query_audit', { actorId: actor, role, query: q, intent: 'lookup', resultCount: int(1, 12), studentIds: [], at: iso }, actor, iso, iso); }
 
 // ------------------------------------------------------------------ student life: sports, speaker sessions, wellbeing, open-book
