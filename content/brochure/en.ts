@@ -54,6 +54,8 @@ export const en = {
       { title: 'Board + IIT-JEE / NEET Preparation', body: 'Our integrated academic approach ensures that students are well prepared for Board examinations alongside IIT-JEE or NEET, maintaining the right balance between both.' },
       { title: 'Modern Infrastructure', body: 'Smart classrooms, well-equipped laboratories, technology-enabled learning spaces, spacious libraries and green surroundings create an environment designed for focused learning, holistic development and academic excellence.' },
       { title: 'Beyond Academics', body: 'Because a healthy student learns better.' },
+      { title: 'Knowledge Base', body: 'Every answer in one place: admissions, fees, hostel, exams, syllabus and study help. Search it anytime, or ask our AI assistant in English, Telugu or Hindi, with the source shown for every answer.' },
+      { title: 'Open Book – AI Digital Library', body: 'Our AI-powered digital library: NCERT and official exam books, previous-year JEE, NEET and EAPCET papers, concept-wise AI practice questions with step-by-step solutions, mock tests, flashcards and a personal learning path.' },
     ],
     beyondTitle: 'Beyond Academics',
     beyond: [

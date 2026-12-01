@@ -95,24 +95,58 @@ export function LeadershipSection({ t }: { t: BrochureText }) {
 
 // ---------------------------------------------------------------- page 3: what makes Bhargava different
 
+/** Points 09 and 10 (not in the printed brochure): their own page, anchor and icon instead of a photo. 01–08 unchanged. */
+const DIFF_EXTRA: Record<number, { href: string; id: string; icon: 'kb' | 'book' }> = {
+  8: { href: '/knowledge-base', id: 'knowledge-base', icon: 'kb' },
+  9: { href: '/open-book', id: 'open-book', icon: 'book' },
+};
+function DiffIcon({ kind, className = '' }: { kind: 'kb' | 'book'; className?: string }) {
+  return kind === 'kb' ? (
+    // book with a lightbulb
+    <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      <path d="M10 46V14a4 4 0 0 1 4-4h22v40H14a4 4 0 0 0-4 4" /><path d="M10 50a4 4 0 0 0 4 4h22" /><path d="M18 18h10M18 24h10" />
+      <path d="M48 12a9 9 0 0 0-5 16.5V33h10v-4.5A9 9 0 0 0 48 12z" /><path d="M44 38h8M45 42h6" /><path d="M48 6v2M37 9l1.5 1.5M59 9l-1.5 1.5" />
+    </svg>
+  ) : (
+    // open book
+    <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      <path d="M32 18c-6-5-15-6-24-5v36c9-1 18 0 24 5 6-5 15-6 24-5V13c-9-1-18 0-24 5z" /><path d="M32 18v36" /><path d="M14 22c4-.5 8 0 12 2M14 29c4-.5 8 0 12 2M38 24c4-2 8-2.5 12-2M38 31c4-2 8-2.5 12-2" />
+    </svg>
+  );
+}
+
 export function DifferentSection({ t, className = '' }: { t: BrochureText; className?: string }) {
   const D = t.different;
   return (
     <Block id="different" className={className}>
       <Head eyebrow={D.eyebrow} title={D.title} intro={D.intro} />
       <ol className="grid gap-5 md:grid-cols-2">
-        {D.items.map((it, i) => (
-          <li key={it.title} className="card overflow-hidden">
-            <BPhoto p={media.different[i]} rounded="rounded-none" className="aspect-[3/2]" sizes="(min-width: 768px) 50vw, 100vw" />
-            <div className="flex gap-4 p-5">
-              <span className="font-display text-3xl leading-none text-gold">{String(i + 1).padStart(2, '0')}</span>
-              <div>
-                <h3 className="font-sans text-lg font-semibold text-heading">{it.title}</h3>
-                <p className="mt-1 text-[15px] leading-7 text-muted">{it.body}</p>
+        {D.items.map((it, i) => {
+          const x = DIFF_EXTRA[i];
+          const inner = (
+            <>
+              {x ? (
+                <div className="grid aspect-[3/2] place-items-center bg-gradient-to-br from-navy to-navy-900 text-gold"><DiffIcon kind={x.icon} className="h-28 w-28" /></div>
+              ) : (
+                <BPhoto p={media.different[i]} rounded="rounded-none" className="aspect-[3/2]" sizes="(min-width: 768px) 50vw, 100vw" />
+              )}
+              <div className="flex gap-4 p-5">
+                <span className="font-display text-3xl leading-none text-gold">{String(i + 1).padStart(2, '0')}</span>
+                <div>
+                  <h3 className="font-sans text-lg font-semibold text-heading">{it.title}</h3>
+                  <p className="mt-1 text-[15px] leading-7 text-muted">{it.body}</p>
+                </div>
               </div>
-            </div>
-          </li>
-        ))}
+            </>
+          );
+          return x ? (
+            <li key={it.title} id={x.id} className="card scroll-mt-24 overflow-hidden transition hover:-translate-y-0.5 hover:border-gold">
+              <Link href={x.href} className="block h-full">{inner}</Link>
+            </li>
+          ) : (
+            <li key={it.title} className="card overflow-hidden">{inner}</li>
+          );
+        })}
       </ol>
       <div className="mt-10 grid gap-6 lg:grid-cols-[1fr_1.3fr] lg:items-center">
         <BPhoto p={media.different[8]} className="aspect-[3/2]" sizes="(min-width: 1024px) 40vw, 100vw" />
@@ -137,7 +171,7 @@ export function DifferentSection({ t, className = '' }: { t: BrochureText; class
   );
 }
 
-/** Home: the eight titles as compact cards linking to /why-bhargava. `first`: the opening screen of the home page. */
+/** Home: the ten titles as compact cards (01–08 → /why-bhargava, 09 → /knowledge-base, 10 → /open-book). `first`: the opening screen of the home page. */
 export function DifferentCompact({ t, first = false }: { t: BrochureText; first?: boolean }) {
   const D = t.different;
   return (
@@ -151,10 +185,11 @@ export function DifferentCompact({ t, first = false }: { t: BrochureText; first?
       ) : (
         <Head eyebrow={D.eyebrow} title={D.title} intro={D.intro} />
       )}
-      <ol className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {/* 10 cards: 1 per row on phones, 2 on tablets / laptops, 5 per row from 1200 px (two even rows) */}
+      <ol className="grid grid-cols-1 gap-3 sm:grid-cols-2 min-[1200px]:grid-cols-5" data-testid="different-cards">
         {D.items.map((it, i) => (
           <li key={it.title}>
-            <Link href="/why-bhargava#different" className="card flex h-full items-start gap-3 p-4 transition hover:-translate-y-0.5 hover:border-gold">
+            <Link href={DIFF_EXTRA[i]?.href ?? '/why-bhargava#different'} className="card flex h-full items-start gap-3 p-4 transition hover:-translate-y-0.5 hover:border-gold">
               <span className="font-display text-2xl leading-none text-gold">{String(i + 1).padStart(2, '0')}</span>
               <span className="text-sm font-semibold leading-5 text-heading">{it.title}</span>
             </Link>

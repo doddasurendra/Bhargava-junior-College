@@ -31,7 +31,7 @@ export default async function HomePage() {
   const slides = lang === 'en' ? heroSlides.slides : heroSlides.slides.map((s, i) => (i === 0 && s.title === 'Two Years. One Dream.' ? { ...s, eyebrow: t.cover.eyebrow, title: t.cover.title, highlight: null, body: `${t.cover.sub} ${t.cover.exams}.` } : s));
   return (
     <>
-      {/* First screen: Why Bhargava (the brochure's eight differentiators) */}
+      {/* First screen: Why Bhargava (the ten differentiators) */}
       <DifferentCompact t={t} first />
 
       {/* Hero */}
