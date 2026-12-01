@@ -82,3 +82,17 @@ backups/, not committed). Admission counters moved past the Excel IDs (next: JEE
 taken numbers and gives "QA …" students BJC-TEST-####; demo seeds, test sign-ups and test imports refuse BJC-<year>- IDs;
 "Delete all test data" (Super Admin, Recycle Bin). Checked live: search JEE-0001…0007 = 7 Excel students only; old QA
 login refused; Summary 50 students.
+## 1 Dec 2026 (later): Yash's test login removed; tests fixed to use test data only
+
+- BJC-2027-NEET-0001 (Yash Kumar, Excel): the login created by the earlier live tests and its auth user removed (backed up).
+- QA family rebuilt through the real admission workflow: BJC-TEST-0001 "QA Test Student", parent +91 90000 99101 (QA_FAMILY=1),
+  alumni sign-in (+91 90000 99104) and mentor assignment restored from the backup. Sign-up test target: BJC-TEST-0002.
+- Student Records / approval tests now use seed/sample-data/Bhargava_50_Students_TEST.xlsx (BJC-TEST-1001…, -2001…, TEST27-…,
+  TXN-TEST-…, TEST/RCPT/…, phones 6…): real records are never edited (checked: last change to a real student 30 Nov).
+- Bugs found and fixed while doing this: test payments used real receipt numbers (now TEST/RCPT series), imported test receipts
+  didn't move their counter, payment transaction IDs could clash across series, full Excel export slowed with the square of the
+  student count (now one rank list per exam), the assistant didn't recognise BJC-TEST IDs, Google Books "add" showed a raw id.
+- Live results: workflow 10/10 (twice), family 6/6, student-records 12/12, approval 3/3, activities, sports, mentoring, closed
+  exam, no-fees and piracy checks pass; assistant unit test date-safe (337/337 unit tests).
+- Blocked, not code: Open Book paper extraction needs OpenRouter credit (402: "can only afford 1161 tokens"); paid AI/Google
+  tests not run. Sign-up tests limited to 5 sign-ups per hour per address: run in sequence.
