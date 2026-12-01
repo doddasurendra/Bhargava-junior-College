@@ -19,7 +19,8 @@ test.setTimeout(6 * 60_000);
 const SHOTS = path.join(os.homedir(), 'Desktop', 'BJC-screenshots');
 mkdirSync(SHOTS, { recursive: true });
 const tag = Date.now().toString(36).slice(-4).toUpperCase();
-const CID = `BJC-2027-JEE-9${String(Date.now() % 1000).padStart(3, '0')}`;
+// test range only (BJC-TEST-…): QA sign-ups with real BJC-<year>- IDs are refused since 1 Dec 2026
+const CID = `BJC-TEST-9${String(Date.now() % 1000).padStart(3, '0')}`;
 const NAME = `QA Pending ${tag}`;
 const PW = `Qa-${tag}-pass9`;
 
