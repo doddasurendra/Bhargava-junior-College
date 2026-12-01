@@ -29,7 +29,7 @@ test('admission office: View / Edit / Approve / Delete buttons; reject, approve 
   await expect(row.getByTestId('row-approve')).toBeVisible();
   await p.screenshot({ path: path.join(SHOTS, 'approval-buttons.png') });
   const id = await row.getByTestId('reg-link').innerText();
-  expect(id).toMatch(/^BJC-TEST-/);
+  await expect(row.getByText('test', { exact: true })).toBeVisible(); // a test student (the list is filtered to test=1)
   await row.getByTestId('row-approve').click();
   await expect(p.getByTestId('list-msg')).toHaveText('1 record approved', { timeout: 60_000 });
   await p.goto(`/crm/students/${id}`);

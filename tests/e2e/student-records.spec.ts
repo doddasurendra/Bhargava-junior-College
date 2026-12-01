@@ -319,7 +319,8 @@ test('10. template, Excel/PDF export, record PDF, ID cards', async ({ browser })
 test('11. college assistant: a Register Number returns the record with a link', async ({ browser }) => {
   const p = await as(browser, 'principal');
   await p.goto('/crm/college-assistant');
-  const box = p.locator('input[name=q], textarea[name=q]').first();
+  // the assistant's own box (the header now also has a search box named q)
+  const box = p.locator('input[name=q], textarea[name=q]').filter({ hasNot: p.locator('xpath=ancestor::*[@data-testid="global-search"]') }).and(p.locator(':not([data-testid="global-search"] *)')).last();
   await box.fill(YASH);
   await box.press('Enter');
   await expect(p.getByTestId('assistant-record')).toBeVisible({ timeout: 60_000 });

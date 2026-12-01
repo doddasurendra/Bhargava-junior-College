@@ -79,10 +79,13 @@ test('page: one form with exactly the agreed fields; DOB empty; no email or mobi
 test('wrong DOB / unknown College ID → a pending account for the admin office (never linked); existing account → "already exists"', async ({ browser }) => {
   // since 28 Nov 2026 every valid sign-up succeeds: details that don't match a record give a PENDING account the
   // admin office verifies (never linked to the record); QA names are flagged Test automatically
-  for (const v of [{ dob: '2010-06-16', id: NEW_ID }, { dob: DOB, id: 'BJC-TEST-9999' }]) {
+  // different per run: a pending account with the same details from an earlier run would rightly say "already have an account"
+  const day = String(1 + (Date.now() % 28)).padStart(2, '0');
+  const wrongDob = DOB.endsWith(`-${day}`) ? DOB.slice(0, 8) + '28' : DOB.slice(0, 8) + day;
+  for (const v of [{ dob: wrongDob, id: NEW_ID }, { dob: DOB, id: `BJC-TEST-9${String(Date.now()).slice(-3)}` }]) {
     const p = await phone(browser);
     await fill(p, { name: NEW_NAME, id: v.id, dob: v.dob, pw: NEW_PW });
-    await expect(p.getByText('Your account is waiting for verification by the admin office.')).toBeVisible({ timeout: 60_000 });
+    await expect(p.getByTestId('pending-banner')).toContainText('waiting for verification by the admin office', { timeout: 60_000 });
     await p.context().close();
   }
   const p = await phone(browser);

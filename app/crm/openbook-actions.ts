@@ -68,7 +68,8 @@ export async function googleSearchAction(field: L.GoogleField, q: string, page: 
 }
 export async function addGoogleBookAction(volumeId: string, meta: { category: string; examIds: string[]; subjects: string[]; cls: '11' | '12' | 'both' | 'na'; language: string | null; docType: string | null }) {
   const u = await requireStaff();
-  return run(() => L.addGoogleVolume(u, volumeId, meta), 'Added to the library.', ['/crm/openbook']);
+  // the new book's id is not a message: show "Added to the library." (it used to print the raw id)
+  return run(async () => { await L.addGoogleVolume(u, volumeId, meta); }, 'Added to the library.', ['/crm/openbook']);
 }
 export async function editBookAction(_: ActionState, fd: FormData) {
   const u = await requireStaff();
