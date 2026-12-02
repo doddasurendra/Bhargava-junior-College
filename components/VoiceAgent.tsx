@@ -88,6 +88,7 @@ export function VoiceAgent({ embedded = false }: { embedded?: boolean }) {
   const voiced = useRef<number | null>(null); // ms of voiced audio in the current capture (null = no meter)
   const handsFreeRef = useRef(false);
   const hfDeadline = useRef(0);
+  const quietAt = useRef(0); // when the assistant's voice last ended (the mic waits ECHO_GUARD_MS after it)
   const [level, setLevel] = useState(0);
   // panel position (px from the top-left) once moved; null = the default place near the bottom-left
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
@@ -202,6 +203,7 @@ export function VoiceAgent({ embedded = false }: { embedded?: boolean }) {
   function afterAnswer(myTurn: number) {
     if (turn.current !== myTurn || settled.current === myTurn) return;
     settled.current = myTurn;
+    quietAt.current = Date.now();
     setStatus('ANSWERED');
     if (!handsFreeRef.current) return;
     hfDeadline.current = Date.now() + HANDS_FREE_IDLE_MS;
@@ -383,10 +385,13 @@ export function VoiceAgent({ embedded = false }: { embedded?: boolean }) {
     stopAudio();
     abortListening();
     clearTimers();
-    if (wasSpeaking) {
+    if (wasSpeaking) quietAt.current = Date.now();
+    // the mic stays off until ECHO_GUARD_MS after the voice ended (interrupted now, or finished a moment ago)
+    const wait = quietAt.current + ECHO_GUARD_MS - Date.now();
+    if (wait > 0) {
       setStatus('CONNECTING');
       const my = turn.current;
-      later(() => { if (turn.current === my) void startListening(false); }, ECHO_GUARD_MS);
+      later(() => { if (turn.current === my) void startListening(false); }, wait);
     } else void startListening(false);
   }
 
@@ -409,6 +414,7 @@ export function VoiceAgent({ embedded = false }: { embedded?: boolean }) {
 
   /** STOP: silence now, mic off, nothing more happens until the person asks again. */
   function stop() {
+    if (statusRef.current === 'SPEAKING') quietAt.current = Date.now();
     end();
     setStatus('IDLE');
   }
