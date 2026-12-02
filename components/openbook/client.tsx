@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } f
 import { useFormState, useFormStatus } from 'react-dom';
 import * as act from '@/app/app/(authed)/openbook/actions';
 import { OcclusionView } from './Occlusion';
+import { DIDNT_CATCH, ECHO_GUARD_MS, rejectReason } from '@/lib/voice/turnTaking';
 
 type R<T = unknown> = act.R<T>;
 export interface ExamOpt { id: string; name: string; subjects: string[]; types: { id: string; label: string }[]; classes: string[]; ready: boolean; note: string }
@@ -205,7 +206,7 @@ export function CardReview({ cards, lang = 'en' }: { lang?: ObLang; cards: { id:
 }
 
 type Win = Window & { SpeechRecognition?: new () => SpeechRec; webkitSpeechRecognition?: new () => SpeechRec };
-interface SpeechRec { lang: string; interimResults: boolean; onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void; onend: () => void; onerror: () => void; start: () => void; stop: () => void }
+interface SpeechRec { lang: string; interimResults: boolean; continuous: boolean; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string; confidence: number }>> }) => void) | null; onend: (() => void) | null; onerror: (() => void) | null; onspeechstart?: (() => void) | null; start: () => void; stop: () => void; abort: () => void }
 const LOCALE = { en: 'en-IN', te: 'te-IN', hi: 'hi-IN' } as const;
 
 /** Study assistant chat and the voice tutor (speech in → text answer → speech out, with barge-in). */
@@ -230,17 +231,35 @@ export function Chat({ mode, tasks, initialSession, initialTurns, voice = false,
   const [searching, setSearching] = useState<'auto' | 'on' | null>(null);
   const [pending, start] = useTransition();
   const audio = useRef<HTMLAudioElement | null>(null);
-  const stopSpeaking = () => { window.speechSynthesis?.cancel(); audio.current?.pause(); };
+  const recRef = useRef<SpeechRec | null>(null);
+  const speakId = useRef(0);
+  const [speakingNow, setSpeakingNow] = useState(false);
+  const quietSince = useRef(0); // when the tutor's voice last ended (mic waits ECHO_GUARD_MS after it)
+  const stopSpeaking = () => {
+    speakId.current++;
+    window.speechSynthesis?.cancel();
+    audio.current?.pause();
+    audio.current = null;
+    setSpeakingNow(false);
+    quietSince.current = Date.now();
+  };
+  /** Speaks one answer, then stays silent. Never called by a timer or automatically after listening. */
   const speak = async (text: string) => {
     stopSpeaking();
+    const id = speakId.current;
+    const done = () => { if (speakId.current === id) { setSpeakingNow(false); quietSince.current = Date.now(); } };
+    setSpeakingNow(true);
     try {
       const r = await fetch('/api/voice/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text.slice(0, 1400), lang }) });
-      if (r.status === 200) { const url = URL.createObjectURL(await r.blob()); audio.current = new Audio(url); audio.current.playbackRate = rate; await audio.current.play(); return; }
+      if (speakId.current !== id) return;
+      if (r.status === 200) { const url = URL.createObjectURL(await r.blob()); if (speakId.current !== id) return; const a = new Audio(url); audio.current = a; a.playbackRate = rate; a.onended = done; a.onerror = done; await a.play(); return; }
     } catch { /* fall back to the browser voice */ }
+    if (speakId.current !== id) return;
     const u = new SpeechSynthesisUtterance(text);
     u.lang = LOCALE[lang]; u.rate = rate;
     const v = window.speechSynthesis.getVoices().find((x) => x.lang === LOCALE[lang] && /female|zira|heera|swara|shruti|google/i.test(x.name)) ?? window.speechSynthesis.getVoices().find((x) => x.lang.startsWith(lang));
     if (v) u.voice = v;
+    u.onend = done; u.onerror = done;
     window.speechSynthesis.speak(u);
   };
   const studyTask = ['answer', 'explain', 'tutor_explain'].includes(task);
@@ -257,17 +276,39 @@ export function Chat({ mode, tasks, initialSession, initialTurns, voice = false,
     setQ('');
     if (voice) void speak(d.web ? `${d.answer}\n${d.web.text}` : d.answer);
   });
+  /** One spoken question → one answer. The mic is never on while the tutor speaks (nor for 500 ms after). */
   const listen = () => {
     const W = window as Win;
     const Rec = W.SpeechRecognition ?? W.webkitSpeechRecognition;
     if (!Rec) { setErr('Voice input is not supported in this browser. Type your question instead (Chrome works best).'); return; }
+    const wasSpeaking = speakingNow;
     stopSpeaking();
-    const r = new Rec();
-    r.lang = LOCALE[lang]; r.interimResults = false;
-    r.onresult = (e) => { const t = e.results[0][0].transcript; setQ(t); send(t); };
-    r.onend = () => setListening(false); r.onerror = () => setListening(false);
-    setListening(true); r.start();
+    setErr(null);
+    setListening(true);
+    const wait = wasSpeaking ? ECHO_GUARD_MS : Math.max(0, quietSince.current + ECHO_GUARD_MS - Date.now());
+    const myId = speakId.current;
+    window.setTimeout(() => {
+      if (speakId.current !== myId) return; // Stop pressed (or speech started) during the echo guard
+      const r = new Rec();
+      r.lang = LOCALE[lang]; r.interimResults = false; r.continuous = false; // single utterance, ends on silence
+      let speechAt = 0;
+      let handled = false;
+      r.onspeechstart = () => { speechAt = Date.now(); };
+      r.onresult = (e) => {
+        if (handled) return;
+        handled = true;
+        const t = e.results[0][0].transcript.trim();
+        const voicedMs = speechAt ? Date.now() - speechAt : null;
+        if (rejectReason({ text: t, confidence: e.results[0][0].confidence || 0, voicedMs })) { setErr(DIDNT_CATCH[lang]); return; }
+        setQ(t); send(t);
+      };
+      r.onend = () => { if (recRef.current === r) recRef.current = null; setListening(false); };
+      r.onerror = () => { if (recRef.current === r) recRef.current = null; setListening(false); };
+      recRef.current = r;
+      try { r.start(); } catch { setListening(false); }
+    }, wait);
   };
+  const stopAll = () => { try { recRef.current?.abort(); } catch { /* ignore */ } recRef.current = null; setListening(false); stopSpeaking(); };
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -296,11 +337,13 @@ export function Chat({ mode, tasks, initialSession, initialTurns, voice = false,
           </li>
         ))}
       </ul>
+      {voice && !pending && (listening || speakingNow) && <p role="status" className="text-xs text-muted" data-testid="tutor-status">{listening ? '🔴 Listening…' : 'Speaking…'}</p>}
       {pending && <p role="status" className="text-xs text-muted">{searching === 'on' ? 'Searching Google…' : searching === 'auto' ? 'Checking your books, then Google if needed…' : 'Thinking…'}</p>}
       {err && <p role="alert" className="text-sm text-red-700">{err}</p>}
       <form onSubmit={(e) => { e.preventDefault(); if (q.trim()) send(q.trim()); }} className="flex gap-2">
         <input className="input flex-1" value={q} onChange={(e) => setQ(e.target.value)} placeholder={mode === 'tutor' ? 'Ask or answer…' : 'Ask about any concept, chapter or passage'} />
-        {voice && <button type="button" onClick={listening ? stopSpeaking : listen} className="btn-outline px-3" aria-label="Speak">{listening ? '…' : '🎤'}</button>}
+        {voice && <button type="button" onClick={listening ? () => { try { recRef.current?.stop(); } catch { /* ignore */ } } : listen} className={`btn-outline px-3 ${listening ? 'bg-red-600 text-white' : ''}`} aria-label={listening ? 'Done speaking' : 'Ask a question by voice'} data-testid="tutor-mic">{listening ? '✓' : '🎤'}</button>}
+        {voice && (speakingNow || listening) && <button type="button" onClick={stopAll} className="btn-outline px-3" aria-label="Stop" data-testid="tutor-stop">⏹</button>}
         <button disabled={pending || !q.trim()} className="btn-primary px-4 disabled:opacity-50">{pending ? '…' : 'Send'}</button>
       </form>
       {sessionId && <p className="text-[11px] text-muted">Saved to your history (you can delete it there).{webAvailable ? ' Web answers come from Google Search; links open in a new tab.' : ''}</p>}

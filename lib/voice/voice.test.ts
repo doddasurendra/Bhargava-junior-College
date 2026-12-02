@@ -43,7 +43,7 @@ describe('voice agent and chat agent end to end (shared knowledge base, separate
     const tts = await import('../../app/api/voice/tts/route');
 
     const hello = await (await voice.POST(post('http://localhost/api/voice/turn', { text: 'Hi' }))).json();
-    expect(hello.speech).toBe('Hello! Welcome to Bhargava Junior College. How can I help you today?');
+    expect(hello.speech).toBe('Hello! Welcome to Bhargava Junior College.'); // by voice: no "How can I help?" invitation
     const namaste = await (await chat.POST(post('http://localhost/api/assistant', { text: 'नमस्ते' }))).json();
     expect(namaste.reply).toMatch(/भार्गव जूनियर कॉलेज में आपका स्वागत/);
 

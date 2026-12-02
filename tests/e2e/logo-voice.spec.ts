@@ -42,7 +42,7 @@ for (const [label, vp, px] of [['desktop', { width: 1366, height: 800 }, 80], ['
   });
 }
 
-test('voice assistant: drag up and down within the screen; Start / Stop / Close; microphone released', async ({ browser }) => {
+test('voice assistant: drag up and down within the screen; Ask / Stop / Close; microphone released', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 800 } });
   const p = await ctx.newPage();
   await p.goto('/about');
@@ -94,16 +94,18 @@ test('voice assistant: drag up and down within the screen; Start / Stop / Close;
   const live = () => p.evaluate(() => (window as unknown as { __tracks: MediaStreamTrack[] }).__tracks.filter((t) => t.readyState === 'live').length);
   const status = panel.getByTestId('voice-status');
 
-  await panel.getByRole('button', { name: /Start conversation/ }).click();
+  await panel.getByTestId('voice-ask').click();
   await expect(status).toHaveText(/Listening|Error/, { timeout: 15_000 });
-  const startedOk = (await status.innerText()) === 'Listening';
+  const startedOk = (await status.innerText()).startsWith('Listening');
   if (startedOk) {
     expect(await live()).toBe(1);
-    await expect(panel.getByRole('button', { name: /Start conversation/ })).toBeDisabled(); // no duplicate sessions
-    await panel.getByRole('button', { name: /Stop conversation/ }).click();
-    await expect(status).toHaveText('Stopped');
+    await expect(panel.getByTestId('voice-ask')).toHaveCount(0); // while listening the button is Done: no duplicate sessions
+    await expect(panel.getByTestId('voice-mic')).toHaveAttribute('data-on', 'true');
+    await panel.getByTestId('voice-stop').click();
+    await expect(status).toHaveText('Ready');
+    await expect(panel.getByTestId('voice-mic')).toHaveAttribute('data-on', 'false');
     expect(await live()).toBe(0); // microphone released
-    await panel.getByRole('button', { name: /Start conversation/ }).click(); // restart works
+    await panel.getByTestId('voice-ask').click(); // asking again works
     await expect(status).toHaveText(/Listening|Error/, { timeout: 15_000 });
   }
   await panel.getByRole('button', { name: /^✕ Close$/ }).click();

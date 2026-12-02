@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { college } from '@/content/college';
+import { DIDNT_CATCH, ECHO_GUARD_MS, HANDS_FREE_IDLE_MS, MAX_QUESTION_MS, NO_SPEECH_MS, rejectReason, SILENCE_END_MS } from '@/lib/voice/turnTaking';
 
 /**
  * BJC AI Voice Agent — voice-to-voice only (no text input). Separate from the chat agent: its own endpoint
@@ -10,26 +11,31 @@ import { college } from '@/content/college';
  * Web Speech API (Chrome, Edge, Safari, Android Chrome). Voice: Azure female neural voice via /api/voice/tts
  * when configured on the server, else the browser's female voice for that language.
  */
-type Status = 'IDLE' | 'CONNECTING' | 'LISTENING' | 'PROCESSING' | 'RETRIEVING_INFORMATION' | 'SPEAKING' | 'STOPPED' | 'ERROR';
+/**
+ * Strict turn-taking: one human question → one answer → stop. The microphone is on only while a question is being
+ * captured (never while the assistant speaks, nor for ECHO_GUARD_MS after); nothing is spoken unless asked.
+ */
+type Status = 'IDLE' | 'CONNECTING' | 'LISTENING' | 'PROCESSING' | 'SPEAKING' | 'ANSWERED' | 'ERROR';
 type Lang = 'en' | 'te' | 'hi';
 const LOCALE: Record<Lang, string> = { en: 'en-IN', te: 'te-IN', hi: 'hi-IN' };
 const LANG_LABEL: Record<Lang, string> = { en: 'English', te: 'తెలుగు', hi: 'हिंदी' };
-const STATUS_TEXT: Record<Status, string> = {
-  IDLE: 'Tap “Start conversation” and ask your question out loud.',
-  CONNECTING: 'Connecting… please allow the microphone.',
-  LISTENING: 'Listening… ask your question.',
-  PROCESSING: 'Thinking…',
-  RETRIEVING_INFORMATION: 'Finding verified college information…',
-  SPEAKING: 'Speaking… start talking any time to interrupt.',
-  STOPPED: 'Stopped. Press Start conversation to talk again.',
-  ERROR: 'Something went wrong.',
+const STATUS_TEXT: Record<Lang, Record<Status, string>> = {
+  en: { IDLE: 'Ready. Tap “Ask a question” and ask out loud.', CONNECTING: 'Starting the microphone…', LISTENING: 'Listening… ask your question, then pause or press Done.', PROCESSING: 'Thinking…', SPEAKING: 'Speaking…', ANSWERED: 'Answered. Tap to ask another question.', ERROR: 'Something went wrong.' },
+  te: { IDLE: 'సిద్ధం. “ప్రశ్న అడగండి” నొక్కి మాట్లాడండి.', CONNECTING: 'మైక్రోఫోన్ ప్రారంభమవుతోంది…', LISTENING: 'వింటోంది… మీ ప్రశ్న అడిగి ఆగండి లేదా “పూర్తి” నొక్కండి.', PROCESSING: 'ఆలోచిస్తోంది…', SPEAKING: 'మాట్లాడుతోంది…', ANSWERED: 'సమాధానం ఇచ్చింది. మరో ప్రశ్న కోసం నొక్కండి.', ERROR: 'ఏదో పొరపాటు జరిగింది.' },
+  hi: { IDLE: 'तैयार। “सवाल पूछें” दबाएँ और बोलकर पूछें।', CONNECTING: 'माइक्रोफ़ोन शुरू हो रहा है…', LISTENING: 'सुन रही है… सवाल पूछकर रुकें या “हो गया” दबाएँ।', PROCESSING: 'सोच रही है…', SPEAKING: 'बोल रही है…', ANSWERED: 'जवाब दे दिया। अगला सवाल पूछने के लिए दबाएँ।', ERROR: 'कुछ गलत हो गया।' },
 };
-/** Short status chip in the chosen language (the long help line stays in English as before). */
-const CHIP: Record<Lang, Partial<Record<Status, string>>> = {
-  en: { LISTENING: 'Listening', PROCESSING: 'Processing', RETRIEVING_INFORMATION: 'Processing', SPEAKING: 'Speaking', STOPPED: 'Stopped', IDLE: 'Ready', CONNECTING: 'Connecting', ERROR: 'Error' },
-  te: { LISTENING: 'వింటోంది', PROCESSING: 'ప్రాసెస్ చేస్తోంది', RETRIEVING_INFORMATION: 'ప్రాసెస్ చేస్తోంది', SPEAKING: 'మాట్లాడుతోంది', STOPPED: 'ఆపబడింది', IDLE: 'సిద్ధం', CONNECTING: 'కనెక్ట్ అవుతోంది', ERROR: 'లోపం' },
-  hi: { LISTENING: 'सुन रही है', PROCESSING: 'प्रोसेस हो रहा है', RETRIEVING_INFORMATION: 'प्रोसेस हो रहा है', SPEAKING: 'बोल रही है', STOPPED: 'रुका हुआ', IDLE: 'तैयार', CONNECTING: 'जुड़ रहा है', ERROR: 'त्रुटि' },
+/** Short status chip: Ready · Listening… · Thinking… · Speaking… · Answered. */
+const CHIP: Record<Lang, Record<Status, string>> = {
+  en: { IDLE: 'Ready', CONNECTING: 'Starting…', LISTENING: 'Listening…', PROCESSING: 'Thinking…', SPEAKING: 'Speaking…', ANSWERED: 'Answered', ERROR: 'Error' },
+  te: { IDLE: 'సిద్ధం', CONNECTING: 'ప్రారంభం…', LISTENING: 'వింటోంది…', PROCESSING: 'ఆలోచిస్తోంది…', SPEAKING: 'మాట్లాడుతోంది…', ANSWERED: 'సమాధానం ఇచ్చింది', ERROR: 'లోపం' },
+  hi: { IDLE: 'तैयार', CONNECTING: 'शुरू…', LISTENING: 'सुन रही है…', PROCESSING: 'सोच रही है…', SPEAKING: 'बोल रही है…', ANSWERED: 'जवाब दिया', ERROR: 'त्रुटि' },
 };
+const BTN: Record<Lang, { ask: string; done: string; stop: string; handsFree: string; handsFreeHint: string; mic: string; micOff: string }> = {
+  en: { ask: 'Ask a question', done: 'Done', stop: 'Stop', handsFree: 'Hands-free', handsFreeHint: 'Waits for your next spoken question after each answer; turns off after 60 s with no question.', mic: 'Microphone on (listening)', micOff: 'Microphone off' },
+  te: { ask: 'ప్రశ్న అడగండి', done: 'పూర్తి', stop: 'ఆపు', handsFree: 'హ్యాండ్స్-ఫ్రీ', handsFreeHint: 'ప్రతి సమాధానం తర్వాత మీ తదుపరి ప్రశ్న కోసం వేచి ఉంటుంది; 60 సెకన్లు ప్రశ్న లేకపోతే ఆగిపోతుంది.', mic: 'మైక్రోఫోన్ ఆన్ (వింటోంది)', micOff: 'మైక్రోఫోన్ ఆఫ్' },
+  hi: { ask: 'सवाल पूछें', done: 'हो गया', stop: 'रोकें', handsFree: 'हैंड्स-फ़्री', handsFreeHint: 'हर जवाब के बाद अगले बोले गए सवाल का इंतज़ार करती है; 60 सेकंड तक सवाल न हो तो बंद हो जाती है।', mic: 'माइक्रोफ़ोन चालू (सुन रही है)', micOff: 'माइक्रोफ़ोन बंद' },
+};
+const VOICED_PEAK = 12; // meter peak (0–128) that counts as voiced audio
 const POS_KEY = 'bjc_voice_pos';
 const PILL_KEY = 'bjc_voice_pill';
 /** Move / minimise controls and their screen-reader text, in the visitor's language. */
@@ -42,7 +48,7 @@ const SESSION_KEY = 'bjc_voice';
 const FEMALE = /female|woman|neerja|heera|swara|shruti|kalpana|lekha|veena|zira|samantha|aditi|raveena|priya|google.*(हिन्दी|తెలుగు|india)/i;
 const MALE = /\bmale\b|ravi|hemant|prabhat|madhur|mohan|david|mark|rishi|guy|george/i;
 
-type Rec = { lang: string; continuous: boolean; interimResults: boolean; onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null; onerror: ((e: { error: string }) => void) | null; onend: (() => void) | null; start: () => void; stop: () => void; abort: () => void };
+type Rec = { lang: string; continuous: boolean; interimResults: boolean; onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string; confidence: number } }> }) => void) | null; onerror: ((e: { error: string }) => void) | null; onend: (() => void) | null; start: () => void; stop: () => void; abort: () => void };
 
 function pickFemaleVoice(lang: Lang): SpeechSynthesisVoice | null {
   const all = typeof window !== 'undefined' && 'speechSynthesis' in window ? window.speechSynthesis.getVoices() : [];
@@ -65,16 +71,23 @@ export function VoiceAgent({ embedded = false }: { embedded?: boolean }) {
   const [supported, setSupported] = useState(true);
   const [latency, setLatency] = useState<number | null>(null);
 
-  const active = useRef(false);
+  const [handsFree, setHandsFree] = useState(false);
   const rec = useRef<Rec | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
-  const speaking = useRef('');
+  /** answer id: bumped by every new question / Stop so late audio or replies from an old turn are ignored */
   const turn = useRef(0);
+  const settled = useRef(0); // last turn whose answer finished (makes afterAnswer idempotent)
+  /** listening session id: bumped when a capture finishes or is cancelled; late recogniser events are ignored */
+  const session = useRef(0);
   const inflight = useRef<AbortController | null>(null);
   const statusRef = useRef<Status>('IDLE');
   const micStream = useRef<MediaStream | null>(null);
   const audioCtx = useRef<AudioContext | null>(null);
   const raf = useRef<number | null>(null);
+  const timers = useRef<number[]>([]);
+  const voiced = useRef<number | null>(null); // ms of voiced audio in the current capture (null = no meter)
+  const handsFreeRef = useRef(false);
+  const hfDeadline = useRef(0);
   const [level, setLevel] = useState(0);
   // panel position (px from the top-left) once moved; null = the default place near the bottom-left
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
@@ -95,6 +108,7 @@ export function VoiceAgent({ embedded = false }: { embedded?: boolean }) {
   statusRef.current = status;
   langRef.current = lang;
   mutedRef.current = muted;
+  handsFreeRef.current = handsFree;
 
   useEffect(() => {
     const w = window as unknown as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown };
@@ -102,14 +116,13 @@ export function VoiceAgent({ embedded = false }: { embedded?: boolean }) {
     const htmlLang = document.documentElement.lang?.slice(0, 2);
     if (htmlLang === 'te' || htmlLang === 'hi') setLang(htmlLang);
     if ('speechSynthesis' in window) window.speechSynthesis.getVoices(); // warm the voice list
-    const offline = () => { if (active.current) fail('You are offline. Check the internet connection and start again.'); };
+    const offline = () => { if (['CONNECTING', 'LISTENING', 'PROCESSING'].includes(statusRef.current)) fail('You are offline. Check the internet connection and try again.'); };
     window.addEventListener('offline', offline);
     return () => window.removeEventListener('offline', offline);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const stopAudio = useCallback(() => {
-    speaking.current = '';
     if (audio.current) {
       audio.current.pause();
       audio.current.src = '';
@@ -118,32 +131,49 @@ export function VoiceAgent({ embedded = false }: { embedded?: boolean }) {
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
   }, []);
 
-  function fail(msg: string) {
-    setError(msg);
-    setStatus('ERROR');
-    end(false);
+  const later = (fn: () => void, ms: number) => { timers.current.push(window.setTimeout(fn, ms)); };
+  function clearTimers() {
+    timers.current.forEach((t) => clearTimeout(t));
+    timers.current = [];
   }
 
-  /** Speak with Azure neural female voice if the server has it, else the browser's female voice. */
+  function fail(msg: string) {
+    end();
+    setError(msg);
+    setStatus('ERROR');
+  }
+
+  function setHF(on: boolean) {
+    handsFreeRef.current = on;
+    setHandsFree(on);
+  }
+
+  /** Microphone OFF: cancels any capture in progress (its late events are ignored) and releases the mic. */
+  function abortListening() {
+    session.current++;
+    const r = rec.current;
+    rec.current = null;
+    try { r?.abort(); } catch { /* ignore */ }
+    stopMeter();
+  }
+
+  /**
+   * Speak one answer. The microphone is already off (it is never on while the assistant speaks); when the voice
+   * ends the turn is over: status Answered, mic stays off. Only hands-free mode listens again, after ECHO_GUARD_MS.
+   */
   async function speak(text: string, l: Lang, myTurn: number) {
+    abortListening(); // belt and braces: never listen while speaking
     stopAudio();
-    if (mutedRef.current || !text) {
-      if (active.current) setStatus('LISTENING');
-      return;
-    }
-    speaking.current = text.toLowerCase();
+    if (mutedRef.current || !text) return afterAnswer(myTurn);
     setStatus('SPEAKING');
-    const done = () => {
-      if (turn.current !== myTurn) return;
-      speaking.current = '';
-      if (active.current) setStatus('LISTENING');
-    };
+    const done = () => afterAnswer(myTurn);
     try {
       const res = await fetch('/api/voice/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, lang: l }) });
       if (turn.current !== myTurn) return;
       if (res.status === 200) {
         setVoiceKind('azure');
         const url = URL.createObjectURL(await res.blob());
+        if (turn.current !== myTurn) return URL.revokeObjectURL(url);
         const a = new Audio(url);
         audio.current = a;
         a.onended = () => { URL.revokeObjectURL(url); done(); };
@@ -168,29 +198,38 @@ export function VoiceAgent({ embedded = false }: { embedded?: boolean }) {
     window.speechSynthesis.speak(u);
   }
 
+  /** The answer has finished (or was muted). Nothing more is said; the mic stays off unless hands-free is on. */
+  function afterAnswer(myTurn: number) {
+    if (turn.current !== myTurn || settled.current === myTurn) return;
+    settled.current = myTurn;
+    setStatus('ANSWERED');
+    if (!handsFreeRef.current) return;
+    hfDeadline.current = Date.now() + HANDS_FREE_IDLE_MS;
+    later(() => { if (turn.current === myTurn && handsFreeRef.current && statusRef.current === 'ANSWERED') void startListening(true); }, ECHO_GUARD_MS);
+  }
+
+  /** Exactly one request per accepted question; never chained. */
   async function ask(text: string) {
     const myTurn = ++turn.current;
     inflight.current?.abort();
     const ctrl = new AbortController();
     inflight.current = ctrl;
-    stopAudio();
     setHeard(text);
     setAnswer('');
     setSources([]);
     setStatus('PROCESSING');
     const t0 = performance.now();
-    const retrieving = setTimeout(() => { if (turn.current === myTurn) setStatus('RETRIEVING_INFORMATION'); }, 350);
     try {
-      let session: { c?: string; t?: string } = {};
-      try { session = JSON.parse(localStorage.getItem(SESSION_KEY) || '{}'); } catch { /* ignore */ }
-      const res = await fetch('/api/voice/turn', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal, body: JSON.stringify({ ...session, text, lang: langRef.current }) });
+      let s: { c?: string; t?: string } = {};
+      try { s = JSON.parse(localStorage.getItem(SESSION_KEY) || '{}'); } catch { /* ignore */ }
+      const res = await fetch('/api/voice/turn', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal, body: JSON.stringify({ ...s, text, lang: langRef.current }) });
       const data = await res.json().catch(() => ({}));
-      clearTimeout(retrieving);
-      if (turn.current !== myTurn) return; // a newer question replaced this one
+      if (turn.current !== myTurn) return; // Stop or a newer question replaced this one
       if (!res.ok) {
         if (res.status === 404 || res.status === 409) try { localStorage.removeItem(SESSION_KEY); } catch { /* ignore */ }
-        setAnswer(data.error ?? 'Sorry, I could not answer that. Please try again.');
-        return void speak(data.error ?? 'Sorry, I could not answer that. Please try again.', langRef.current, myTurn);
+        const msg = data.error ?? 'Sorry, I could not answer that. Please try again.';
+        setAnswer(msg);
+        return void speak(msg, langRef.current, myTurn);
       }
       try { localStorage.setItem(SESSION_KEY, JSON.stringify({ c: data.c, t: data.t })); } catch { /* ignore */ }
       setLatency(Math.round(performance.now() - t0));
@@ -198,54 +237,110 @@ export function VoiceAgent({ embedded = false }: { embedded?: boolean }) {
       setSources((data.sources ?? []).slice(0, 3));
       await speak(data.speech, langRef.current, myTurn);
     } catch (e) {
-      clearTimeout(retrieving);
       if ((e as Error).name === 'AbortError') return;
-      if (turn.current === myTurn) fail(navigator.onLine ? 'Could not reach the assistant. Please try again.' : 'You are offline. Check the internet connection and start again.');
+      if (turn.current === myTurn) fail(navigator.onLine ? 'Could not reach the assistant. Please try again.' : 'You are offline. Check the internet connection and try again.');
     }
   }
 
-  function listen() {
-    const w = window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec };
-    const Ctor = w.SpeechRecognition || w.webkitSpeechRecognition;
-    if (!Ctor) return fail('Voice conversations need Chrome, Edge or Safari. Please use the chat assistant instead.');
+  /**
+   * Capture ONE question. Ends after SILENCE_END_MS of silence once speech started, on Done, after MAX_QUESTION_MS,
+   * or (tap mode) after NO_SPEECH_MS with nothing heard. Then the mic is released and the capture is judged.
+   */
+  async function startListening(hands: boolean) {
+    const W = window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec };
+    const Ctor = W.SpeechRecognition || W.webkitSpeechRecognition;
+    if (!Ctor) return fail('Voice questions need Chrome, Edge or Safari. Please use the chat assistant instead.');
+    abortListening();
+    clearTimers();
+    const id = ++session.current;
+    setError(null);
+    setStatus('CONNECTING');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      if (session.current !== id) return void stream.getTracks().forEach((t) => t.stop());
+      startMeter(stream);
+    } catch (e) {
+      if (session.current !== id) return;
+      const n = (e as Error).name;
+      return fail(n === 'NotAllowedError' ? 'Microphone is blocked for this site. Click the icon left of the address bar → Microphone → Allow, reload the page and try again. On Windows also check Settings → Privacy & security → Microphone: microphone access and desktop app access must be On.' : n === 'NotFoundError' ? 'No microphone found. Connect a microphone and try again.' : 'Could not open the microphone.');
+    }
+    let finals = '';
+    let interim = '';
+    const conf: number[] = [];
+    let heardAny = false;
+    const startedAt = Date.now();
     const r = new Ctor();
     r.lang = LOCALE[langRef.current];
-    r.continuous = true;
+    r.continuous = true; // we decide when the question ends (silence / Done / 30 s), not the browser
     r.interimResults = true;
-    r.onresult = (e) => {
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        const res = e.results[i];
-        const said = res[0].transcript.trim();
-        if (!said) continue;
-        // Barge-in: the visitor speaks while the assistant is talking → stop the audio at once.
-        // Ignore the assistant's own voice picked up by the microphone (echo).
-        if (statusRef.current === 'SPEAKING') {
-          const echo = speaking.current && said.toLowerCase().split(/\s+/).filter((wd) => speaking.current.includes(wd)).length >= said.split(/\s+/).length * 0.6;
-          if (echo) continue;
-          turn.current++;
-          stopAudio();
-          setStatus('LISTENING');
-        }
-        if (res.isFinal && said.split(/\s+/).length >= 1) void ask(said);
-        else setHeard(said);
+    const endCapture = () => { if (session.current === id) try { r.stop(); } catch { finish(); } };
+    const finish = () => {
+      if (session.current !== id) return; // latch: one capture → at most one question
+      session.current++;
+      clearTimers();
+      rec.current = null;
+      try { r.abort(); } catch { /* ignore */ }
+      const voicedMs = voiced.current;
+      stopMeter(); // mic OFF before anything is said
+      const text = `${finals} ${interim}`.replace(/\s+/g, ' ').trim();
+      const known = conf.filter((c) => c > 0);
+      const reason = rejectReason({ text, confidence: known.length ? known.reduce((a, b) => a + b, 0) / known.length : 0, voicedMs });
+      if (!reason) return void ask(text);
+      setHeard('');
+      if (hands) {
+        // hands-free: noise, TV or a cough is ignored silently; keep waiting until the idle limit
+        if (handsFreeRef.current && Date.now() < hfDeadline.current) return void startListening(true);
+        setHF(false);
+        setStatus(settled.current ? 'ANSWERED' : 'IDLE');
+        return;
       }
+      // tap mode: say it once, then stop
+      const myTurn = ++turn.current;
+      setAnswer(DIDNT_CATCH[langRef.current]);
+      setSources([]);
+      void speak(DIDNT_CATCH[langRef.current], langRef.current, myTurn);
+    };
+    r.onresult = (e) => {
+      if (session.current !== id) return;
+      let fin = '';
+      let tmp = '';
+      for (let i = 0; i < e.results.length; i++) {
+        const res = e.results[i];
+        if (res.isFinal) fin += ` ${res[0].transcript}`;
+        else tmp += ` ${res[0].transcript}`;
+        if (res.isFinal && i >= e.resultIndex) conf.push(res[0].confidence || 0);
+      }
+      finals = fin.trim();
+      interim = tmp.trim();
+      const now = `${finals} ${interim}`.trim();
+      if (!now) return;
+      heardAny = true;
+      setHeard(now);
+      clearTimers();
+      later(endCapture, SILENCE_END_MS); // ~1.5 s of silence ends the question
+      later(endCapture, Math.max(0, startedAt + MAX_QUESTION_MS - Date.now()));
     };
     r.onerror = (e) => {
+      if (session.current !== id) return;
       if (e.error === 'no-speech' || e.error === 'aborted') return;
-      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') return fail('Microphone is blocked for this site. Click the icon left of the address bar → Microphone → Allow, reload the page and press Start again. On Windows also check Settings → Privacy & security → Microphone: microphone access and desktop app access must be On.');
-      if (e.error === 'audio-capture') return fail('No microphone found. Connect a microphone and start again.');
-      if (e.error === 'network') return fail('Speech recognition needs an internet connection. Check the connection and start again.');
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') return fail('Microphone is blocked for this site. Click the icon left of the address bar → Microphone → Allow, reload the page and try again. On Windows also check Settings → Privacy & security → Microphone: microphone access and desktop app access must be On.');
+      if (e.error === 'audio-capture') return fail('No microphone found. Connect a microphone and try again.');
+      if (e.error === 'network') return fail('Speech recognition needs an internet connection. Check the connection and try again.');
       if (e.error === 'language-not-supported') return fail(`This browser can’t recognise ${LANG_LABEL[langRef.current]} speech. Try English, or use Chrome.`);
     };
-    // Browsers end recognition after silence; keep listening while the conversation is on.
-    r.onend = () => { if (active.current && rec.current === r) try { r.start(); } catch { /* already started */ } };
+    r.onend = finish; // never restarts by itself
     rec.current = r;
-    r.start();
+    try { r.start(); } catch { return fail('Could not start speech recognition. Please try again.'); }
+    setStatus('LISTENING');
+    later(endCapture, MAX_QUESTION_MS);
+    if (!hands) later(() => { if (!heardAny) endCapture(); }, NO_SPEECH_MS);
+    else later(() => { if (!heardAny) endCapture(); }, Math.max(1000, hfDeadline.current - Date.now()));
   }
 
-  /** Live microphone level for the activity meter; released by Stop / Close / leaving the page. */
+  /** Live microphone level (meter + how long the person actually spoke); released as soon as listening ends. */
   function startMeter(stream: MediaStream) {
     micStream.current = stream;
+    voiced.current = null;
     try {
       const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       const ctx = new Ctx();
@@ -253,16 +348,21 @@ export function VoiceAgent({ embedded = false }: { embedded?: boolean }) {
       an.fftSize = 256;
       ctx.createMediaStreamSource(stream).connect(an);
       audioCtx.current = ctx;
+      voiced.current = 0;
       const buf = new Uint8Array(an.frequencyBinCount);
+      let last = performance.now();
       const tick = () => {
         an.getByteTimeDomainData(buf);
         let peak = 0;
         for (const v of buf) peak = Math.max(peak, Math.abs(v - 128));
+        const t = performance.now();
+        if (peak >= VOICED_PEAK && voiced.current !== null) voiced.current += Math.min(100, t - last);
+        last = t;
         setLevel(Math.min(1, peak / 64));
         raf.current = requestAnimationFrame(tick);
       };
       tick();
-    } catch { /* the meter is optional */ }
+    } catch { voiced.current = null; /* the meter is optional */ }
   }
   function stopMeter() {
     if (raf.current) cancelAnimationFrame(raf.current);
@@ -274,69 +374,86 @@ export function VoiceAgent({ embedded = false }: { embedded?: boolean }) {
     setLevel(0);
   }
 
-  async function start() {
-    // one microphone session at a time
-    if (active.current || statusRef.current === 'CONNECTING') return;
-    setError(null);
-    setStatus('CONNECTING');
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-      startMeter(stream); // recognition opens its own stream; this one only drives the activity meter
-    } catch (e) {
-      const n = (e as Error).name;
-      return fail(n === 'NotAllowedError' ? 'Microphone is blocked for this site. Click the icon left of the address bar → Microphone → Allow, reload the page and press Start again. On Windows also check Settings → Privacy & security → Microphone: microphone access and desktop app access must be On.' : n === 'NotFoundError' ? 'No microphone found. Connect a microphone and start again.' : 'Could not open the microphone.');
-    }
-    active.current = true;
-    setStatus('LISTENING');
-    listen();
-  }
-
-  /** Releases everything: recognition, microphone, pending answer, any speech playing or queued. */
-  function end(resetStatus = true) {
-    active.current = false;
+  /** “Ask a question”: interrupts any answer, waits out the echo guard if it was speaking, then listens once. */
+  function askQuestion() {
+    if (statusRef.current === 'CONNECTING') return;
+    const wasSpeaking = statusRef.current === 'SPEAKING';
     turn.current++;
     inflight.current?.abort();
-    const r = rec.current;
-    rec.current = null;
-    try { r?.abort(); } catch { /* ignore */ }
     stopAudio();
-    stopMeter();
-    if (resetStatus) setStatus('IDLE');
+    abortListening();
+    clearTimers();
+    if (wasSpeaking) {
+      setStatus('CONNECTING');
+      const my = turn.current;
+      later(() => { if (turn.current === my) void startListening(false); }, ECHO_GUARD_MS);
+    } else void startListening(false);
   }
 
-  /** STOP: stop listening and speaking now; captions and the conversation stay; Start again any time. */
-  function stopConversation() {
-    end(false);
-    setStatus('STOPPED');
+  /** “Done”: end the question now (the recogniser delivers what it heard, then the mic turns off). */
+  function doneSpeaking() {
+    const r = rec.current;
+    if (!r) return;
+    try { r.stop(); } catch { /* ignore */ }
+  }
+
+  /** Releases everything: recognition, microphone, pending answer, any speech playing or queued, timers. */
+  function end() {
+    turn.current++;
+    inflight.current?.abort();
+    clearTimers();
+    abortListening();
+    stopAudio();
+    setHF(false);
+  }
+
+  /** STOP: silence now, mic off, nothing more happens until the person asks again. */
+  function stop() {
+    end();
+    setStatus('IDLE');
   }
 
   /** CLOSE: release the microphone and speech, close the window; the conversation history is kept. */
   function close() {
-    end();
+    stop();
     setOpen(false);
   }
 
   function restart() {
-    end();
+    stop();
     try { localStorage.removeItem(SESSION_KEY); } catch { /* ignore */ }
     setHeard('');
     setAnswer('');
     setSources([]);
     setError(null);
+    settled.current = 0;
   }
 
   function changeLang(l: Lang) {
     setLang(l);
     langRef.current = l;
-    if (active.current) {
-      const r = rec.current;
-      rec.current = null;
-      try { r?.abort(); } catch { /* ignore */ }
-      listen();
-    }
+    if (statusRef.current === 'LISTENING' || statusRef.current === 'CONNECTING') stop(); // ask again in the new language
   }
 
-  useEffect(() => () => end(false), []); // eslint-disable-line react-hooks/exhaustive-deps
+  function toggleHandsFree() {
+    const on = !handsFreeRef.current;
+    setHF(on);
+    if (!on) {
+      if (statusRef.current === 'LISTENING' || statusRef.current === 'CONNECTING') { abortListening(); clearTimers(); setStatus(settled.current ? 'ANSWERED' : 'IDLE'); }
+      return;
+    }
+    hfDeadline.current = Date.now() + HANDS_FREE_IDLE_MS;
+    if (['IDLE', 'ANSWERED', 'ERROR'].includes(statusRef.current)) void startListening(true);
+  }
+
+  function toggleMute() {
+    const m = !mutedRef.current;
+    mutedRef.current = m;
+    setMuted(m);
+    if (m && statusRef.current === 'SPEAKING') { stopAudio(); afterAnswer(turn.current); }
+  }
+
+  useEffect(() => () => end(), []); // eslint-disable-line react-hooks/exhaustive-deps
   // keep the latest transcript / answer line in view inside the scrolling body
   useEffect(() => { const b = bodyRef.current; if (b && (heard || answer)) b.scrollTop = b.scrollHeight; }, [heard, answer, sources]);
 
@@ -499,7 +616,8 @@ export function VoiceAgent({ embedded = false }: { embedded?: boolean }) {
     try { localStorage.setItem(`${PILL_KEY}:${bucket()}`, String(Math.round(v))); } catch { /* ignore */ }
     announce(T[langRef.current].moved);
   }
-  const busy = status === 'PROCESSING' || status === 'RETRIEVING_INFORMATION';
+  const busy = status === 'PROCESSING';
+  const listening = status === 'LISTENING';
   const panel = (
     <section
       ref={panelRef}
@@ -549,17 +667,25 @@ export function VoiceAgent({ embedded = false }: { embedded?: boolean }) {
           <span aria-hidden className={`absolute inset-0 rounded-full ${status === 'LISTENING' ? 'animate-ping bg-gold/30' : status === 'SPEAKING' ? 'animate-pulse bg-maroon/25' : busy ? 'animate-spin border-4 border-gold/40 border-t-gold' : ''}`} />
           <span aria-hidden className="relative grid h-24 w-24 place-items-center rounded-full bg-gradient-to-br from-gold-100 to-white text-5xl shadow-inner dark:from-gold/30 dark:to-navy">👩‍💼</span>
         </div>
-        {/* microphone activity */}
-        <div className="flex h-3 w-40 shrink-0 items-end justify-center gap-0.5" aria-label={active.current ? 'Microphone is on' : 'Microphone is off'} role="img">
-          {Array.from({ length: 12 }, (_, i) => <span key={i} className={`w-2 rounded-sm transition-all duration-75 ${active.current && level * 12 > i ? 'bg-gold' : 'bg-line'}`} style={{ height: `${4 + (i % 4) * 2}px` }} />)}
+        {/* microphone: red only while listening; level bars only while listening */}
+        <div className="flex shrink-0 items-center gap-2">
+          <span role="img" data-testid="voice-mic" data-on={listening ? 'true' : 'false'} aria-label={listening ? BTN[lang].mic : BTN[lang].micOff} className={`grid h-7 w-7 place-items-center rounded-full text-sm ${listening ? 'bg-red-600 text-white' : 'bg-line text-muted grayscale'}`}>🎙</span>
+          <div className="flex h-3 w-32 items-end justify-center gap-0.5" aria-hidden>
+            {Array.from({ length: 12 }, (_, i) => <span key={i} className={`w-2 rounded-sm transition-all duration-75 ${listening && level * 12 > i ? 'bg-red-500' : 'bg-line'}`} style={{ height: `${4 + (i % 4) * 2}px` }} />)}
+          </div>
         </div>
-        <p role="status" aria-live="polite" className={`min-h-[2.5rem] text-sm ${status === 'ERROR' ? 'text-maroon' : 'text-heading'}`}>{status === 'ERROR' && error ? error : STATUS_TEXT[status]}</p>
+        <p role="status" aria-live="polite" data-testid="voice-status-text" className={`min-h-[2.5rem] text-sm ${status === 'ERROR' ? 'text-maroon' : 'text-heading'}`}>{status === 'ERROR' && error ? error : STATUS_TEXT[lang][status]}</p>
 
         <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="Language">
           {(Object.keys(LANG_LABEL) as Lang[]).map((l) => (
             <button key={l} type="button" onClick={() => changeLang(l)} aria-pressed={lang === l} className={`rounded-full px-3 py-1 text-xs ${lang === l ? 'bg-navy text-white dark:bg-gold dark:text-navy-950' : 'border border-line text-muted hover:text-heading'}`}>{LANG_LABEL[l]}</button>
           ))}
         </div>
+        <label className="flex items-center gap-2 text-xs text-muted" title={BTN[lang].handsFreeHint}>
+          <input type="checkbox" role="switch" checked={handsFree} onChange={toggleHandsFree} data-testid="voice-handsfree" className="accent-maroon" />
+          {BTN[lang].handsFree}
+          <span className="sr-only">{BTN[lang].handsFreeHint}</span>
+        </label>
         {(heard || answer) && (
           <div className="w-full space-y-2 rounded-xl bg-bg p-3 text-left text-sm" aria-label="Captions" data-testid="voice-captions">
             {heard && <p><span className="text-xs font-semibold uppercase text-muted">You</span><br />{heard}</p>}
@@ -577,10 +703,12 @@ export function VoiceAgent({ embedded = false }: { embedded?: boolean }) {
           <p className="text-center text-sm text-muted">Voice conversations need Chrome, Edge or Safari. <Link href="/" className="underline">Use the chat assistant</Link> instead.</p>
         ) : (
           <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="Conversation controls">
-            <button type="button" onClick={start} disabled={status !== 'IDLE' && status !== 'ERROR' && status !== 'STOPPED'} className="btn-primary px-5 py-2.5 disabled:opacity-40">🎙️ Start conversation</button>
-            <button type="button" onClick={stopConversation} disabled={status === 'IDLE' || status === 'STOPPED' || status === 'ERROR'} className="btn-outline px-4 py-2.5 disabled:opacity-40">⏹ Stop conversation</button>
+            {listening
+              ? <button type="button" onClick={doneSpeaking} data-testid="voice-done" className="btn-primary px-5 py-2.5">✓ {BTN[lang].done}</button>
+              : <button type="button" onClick={askQuestion} disabled={status === 'CONNECTING'} data-testid="voice-ask" className="btn-primary px-5 py-2.5 disabled:opacity-40">🎙 {BTN[lang].ask}</button>}
+            <button type="button" onClick={stop} disabled={!['CONNECTING', 'LISTENING', 'PROCESSING', 'SPEAKING'].includes(status)} data-testid="voice-stop" className="btn-outline px-4 py-2.5 disabled:opacity-40">⏹ {BTN[lang].stop}</button>
             {!embedded && <button type="button" onClick={close} className="btn-outline px-4 py-2.5">✕ Close</button>}
-            {status !== 'IDLE' && status !== 'STOPPED' && status !== 'ERROR' && <button type="button" onClick={() => { setMuted((m) => !m); if (!muted) { turn.current++; stopAudio(); if (active.current) setStatus('LISTENING'); } }} aria-pressed={muted} className="btn-outline px-4 py-2.5">{muted ? '🔇 Unmute' : '🔊 Mute'}</button>}
+            <button type="button" onClick={toggleMute} aria-pressed={muted} className="btn-outline px-4 py-2.5">{muted ? '🔇 Unmute' : '🔊 Mute'}</button>
             {(heard || answer) && <button type="button" onClick={restart} className="px-2 py-2.5 text-xs text-muted underline">Clear conversation</button>}
           </div>
         )}

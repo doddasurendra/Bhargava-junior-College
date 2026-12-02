@@ -3,6 +3,7 @@ import { clientIp, deviceFromUA, fail, ok, parseBody, rateLimit } from '@/lib/ap
 import { assistantTurn } from '@/lib/assistant/session';
 import { detectLang } from '@/lib/rag';
 import { toSpeech } from '@/lib/voice/speech';
+import { stripInvitation } from '@/lib/voice/turnTaking';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -30,5 +31,7 @@ export async function POST(req: Request) {
   const r = await assistantTurn({ c: d.c, t: d.t, text: d.text, attribution: { device: deviceFromUA(req), page: '/voice-assistant' } as never, engine: 'gemini' });
   if ('error' in r) return fail(r.error, r.status);
   const lang = d.lang ?? detectLang(d.text);
-  return ok({ c: r.c, t: r.t, speech: toSpeech(r.reply), caption: r.reply, lang, sources: r.links, fallback: r.fallback, ms: Date.now() - started });
+  // One question → one answer: never end a spoken answer with an invitation to keep talking.
+  const reply = stripInvitation(r.reply);
+  return ok({ c: r.c, t: r.t, speech: toSpeech(reply), caption: reply, lang, sources: r.links, fallback: r.fallback, ms: Date.now() - started });
 }
