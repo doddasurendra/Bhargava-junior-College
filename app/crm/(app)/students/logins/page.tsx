@@ -28,7 +28,7 @@ export default async function StudentLogins({ searchParams: sp }: { searchParams
       <LiveRefresh seconds={30} />
       <Link href="/crm/students" className="text-sm text-muted underline">← Students</Link>
       <h1 className="font-display text-3xl text-heading">Student logins</h1>
-      <p className="text-sm text-muted">Students sign in to the app at <b>/app/login</b> (Student tab) with Register Number + Name + Password. Passwords are never shown here: to set or reset one, open the student and use <b>Student login → Set / reset password</b>.</p>
+      <p className="text-sm text-muted">Students sign in to the app at <b>/app/login</b> (Student tab) with Register Number + Password. Passwords are never shown here: to set or reset one, open the student and use <b>Student login → Set / reset password</b>.</p>
       <div className="grid gap-3 sm:grid-cols-4">
         <div className="rounded-2xl border border-line bg-surface p-3"><p className="font-mono text-2xl text-heading" data-testid="logins-created">{c.login}/{all.length}</p><p className="text-xs text-muted">have a login</p></div>
         <div className="rounded-2xl border border-line bg-surface p-3"><p className="font-mono text-2xl text-heading" data-testid="logins-signed">{c.signed}</p><p className="text-xs text-muted">have signed in at least once</p></div>

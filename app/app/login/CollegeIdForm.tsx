@@ -5,7 +5,7 @@ import { collegeIdLoginAction } from '@/app/app/portal-actions';
 import { ActionForm, Submit } from '@/components/crm/forms';
 
 /**
- * Student sign-in: Register Number + Student Name + Password, all three must match (STUDENT RECORDS §5).
+ * Student sign-in: Register Number + Password only (the name step was removed on request, 3 Dec 2026).
  * No mobile, OTP, email or date of birth. Forgotten passwords: the parent app or the admin office.
  */
 export function CollegeIdForm() {
@@ -16,10 +16,6 @@ export function CollegeIdForm() {
         <span className="label">Register Number</span>
         <input name="collegeId" required autoComplete="section-student username" autoCapitalize="characters" spellCheck={false} placeholder="BJC-2027-JEE-0001" className="input font-mono" data-testid="login-register" />
         <span className="mt-0.5 block text-[11px] text-muted">Capital letters and dashes are optional.</span>
-      </label>
-      <label className="block">
-        <span className="label">Student Name</span>
-        <input name="name" required autoComplete="name" spellCheck={false} placeholder="As in your college records" className="input" data-testid="login-name" />
       </label>
       <label className="block">
         <span className="label">Password</span>

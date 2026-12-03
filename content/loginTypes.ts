@@ -20,7 +20,7 @@ export const LOGIN_GROUPS: LoginGroup[] = [
     title: 'Students & families',
     intro: 'The Student & Parent portal. One mobile number can hold several children or a sibling’s application; switch between them inside.',
     items: [
-      { key: 'student', title: 'Student', body: 'Timetable, attendance, study material, online tests and results, homework, doubts, notices and your digital ID card.', how: 'Mobile + code, or College ID + password', href: app('student') },
+      { key: 'student', title: 'Student', body: 'Timetable, attendance, study material, online tests and results, homework, doubts, notices and your digital ID card.', how: 'Register Number + password', href: app('student') },
       { key: 'parent', title: 'Parent / guardian', body: 'Attendance, marks and report cards, fee dues and receipts, hostel and bus alerts, PTM booking and messages to the class teacher.', how: OTP, href: app('parent') },
       { key: 'applicant', title: 'Applicant', body: 'Track your admission, fill the application, upload documents, BSAT hall ticket and campus visit booking.', how: 'The mobile number you enquired with', href: app('applicant') },
       { key: 'alumni', title: 'Alumni', body: 'Your alumni profile, mentoring current students and referring families.', how: OTP, href: app('alumni') },

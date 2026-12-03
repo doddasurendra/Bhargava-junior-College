@@ -113,7 +113,7 @@ export default async function Student360({ params, searchParams }: { params: { i
           </Panel>
           {R.canDelete(user) && (
             <Panel title="Student login">
-              <p className="mb-2 text-xs text-muted">Sign-in is Register Number + Name + Password. Set or generate a temporary password; it is shown once and the student must change it at first login.</p>
+              <p className="mb-2 text-xs text-muted">Sign-in is Register Number + Password. Set or generate a temporary password; it is shown once and the student must change it at first login.</p>
               <ActionForm action={setPasswordAction} reset={false} className="flex flex-wrap items-end gap-2">
                 <input type="hidden" name="studentId" value={s.id} />
                 <label className="block"><span className="label">Password (blank = generate)</span><input name="password" type="text" autoComplete="off" className="input py-1.5" data-testid="set-password" /></label>

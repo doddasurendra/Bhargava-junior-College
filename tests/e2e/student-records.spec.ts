@@ -218,7 +218,7 @@ test('6. registration number opens Student 360° with role-limited tabs', async 
   record('role-tabs', true, notes.join(' · '));
 });
 
-test('7. student login: Register Number + Name + Password only; wrong name fails; lockout; no fees', async ({ browser }) => {
+test('7. student login: Register Number + Password only; wrong password fails; lockout; no fees', async ({ browser }) => {
   const office = await as(browser, 'admin_office');
   await office.goto(`/crm/students/${YASH}`);
   await office.getByRole('button', { name: 'Set / reset password' }).click();
@@ -228,18 +228,16 @@ test('7. student login: Register Number + Name + Password only; wrong name fails
   const p = await ctx.newPage();
   await p.goto('/app/login?as=student');
   const form = p.locator('form').filter({ has: p.getByTestId('login-register') });
-  await expect(form.locator('input:not([type=hidden])')).toHaveCount(3);
+  await expect(form.locator('input:not([type=hidden])')).toHaveCount(2); // Register Number + Password only
   await expect(p.locator('input[name=dob], input[type=email], input[name=email]')).toHaveCount(0);
   await p.screenshot({ path: path.join(SHOTS, 'records-student-login.png') });
-  // wrong name → general message
+  // wrong password → general message
   await p.getByTestId('login-register').fill('bjc-test-2001');
-  await p.getByTestId('login-name').fill('Someone Else');
-  await p.getByTestId('login-password').fill(temp);
+  await p.getByTestId('login-password').fill(temp + 'x');
   await p.getByRole('button', { name: 'Sign in' }).click();
-  await expect(p.getByText('Register number, name or password is incorrect.')).toBeVisible({ timeout: 30_000 });
-  // right: lower case, no dashes, name in another order
+  await expect(p.getByText('Register number or password is incorrect.')).toBeVisible({ timeout: 30_000 });
+  // right: lower case, no dashes
   await p.getByTestId('login-register').fill('bjc-test-2001');
-  await p.getByTestId('login-name').fill('kumar  YASH test');
   await p.getByTestId('login-password').fill(temp);
   await p.getByRole('button', { name: 'Sign in' }).click();
   await p.waitForURL(/\/app\/(change-password|consent)/, { timeout: 60_000 });
@@ -260,7 +258,6 @@ test('7. student login: Register Number + Name + Password only; wrong name fails
   for (let i = 0; i < 6; i++) {
     await q.goto('/app/login?as=student');
     await q.getByTestId('login-register').fill(YASH);
-    await q.getByTestId('login-name').fill('Test Yash Kumar');
     await q.getByTestId('login-password').fill(i < 5 ? `wrong-pass-${i}` : 'Yash-Records-2026');
     await q.getByRole('button', { name: 'Sign in' }).click();
     await expect(q.getByRole('alert').or(q.locator('p[role=alert]')).first()).toBeVisible({ timeout: 30_000 });

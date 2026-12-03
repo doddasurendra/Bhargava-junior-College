@@ -317,8 +317,8 @@ async function recordNameOf(c: { studentId: string; pendingId: string | null }) 
   return (await getAppStore().getStudent(c.studentId))?.fullName ?? null;
 }
 /**
- * Student sign-in: Register Number + Student Name + Password, all three must match (STUDENT RECORDS §5).
- * The name check ignores case, extra spaces and the order of initials. A wrong name counts as a failed attempt.
+ * Student sign-in: Register Number + Password. The login form no longer sends a name (removed 3 Dec 2026);
+ * if a caller still passes one, it must match. The name check ignores case, extra spaces and the order of initials. A wrong name counts as a failed attempt.
  */
 export async function verifyStudentLogin(idRaw: string, password: string, ip: string | null, name?: string | null): Promise<{ ok: true; collegeId: string; subject: string; mustChange: boolean } | { ok: false; reason: 'invalid' | 'locked' | 'blocked' | 'unverified' }> {
   const id = idRaw.includes('@') && name == null ? idRaw.trim().toLowerCase() : normRegisterNo(idRaw);

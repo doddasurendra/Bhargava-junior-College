@@ -33,9 +33,8 @@ test('the old QA student login no longer signs in', async ({ page: p }) => {
   for (const name of ['QA Test Student', 'Tejas Naidu']) {
     await p.goto('/app/login?as=student');
     await p.getByTestId('login-register').fill('BJC-2027-JEE-0001');
-    await p.getByTestId('login-name').fill(name);
     await p.getByTestId('login-password').fill(qaStudentPassword(qa.otpCode));
     await p.getByRole('button', { name: 'Sign in' }).click();
-    await expect(p.getByText('Register number, name or password is incorrect.')).toBeVisible({ timeout: 60_000 });
+    await expect(p.getByText('Register number or password is incorrect.')).toBeVisible({ timeout: 60_000 });
   }
 });

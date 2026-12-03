@@ -149,7 +149,6 @@ test('QA student: older password still signs in (moved into Supabase Auth); pare
   await resetWith(r, code, tmp);
   await r.goto('/app/login?as=student');
   await r.locator('input[name=collegeId]').fill(qa.collegeId);
-  await r.locator('input[name=name]').fill(qa.studentName);
   await r.locator('input[name=password]').fill(PW);
   await r.getByRole('button', { name: 'Sign in' }).click();
   await expect(r.locator('body')).toContainText(/incorrect/i); // old password no longer works
@@ -177,7 +176,6 @@ test('QA student: older password still signs in (moved into Supabase Auth); pare
   const b = await phone(browser);
   await b.goto('/app/login?as=student');
   await b.locator('input[name=collegeId]').fill(qa.collegeId);
-  await b.locator('input[name=name]').fill(qa.studentName);
   await b.locator('input[name=password]').fill(PW);
   await b.getByRole('button', { name: 'Sign in' }).click();
   await expect(b.locator('body')).toContainText('This account is blocked');

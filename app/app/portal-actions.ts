@@ -44,13 +44,12 @@ async function run(fn: () => Promise<string | void>, paths: string[]): Promise<A
 // ---------------------------------------------------------------- sign-in & consent
 export async function collegeIdLoginAction(_: AppState, fd: FormData): Promise<AppState> {
   const id = s(fd, 'collegeId') ?? '';
-  const name = s(fd, 'name') ?? '';
   const pw = typeof fd.get('password') === 'string' ? String(fd.get('password')) : '';
-  // one message for every failure: it never says which of the three was wrong
-  const wrong = 'Register number, name or password is incorrect.';
-  if (!id || !name || !pw) return { error: 'Enter your Register Number, your name and your password.' };
+  // one message for every failure: it never says which of the two was wrong
+  const wrong = 'Register number or password is incorrect.';
+  if (!id || !pw) return { error: 'Enter your Register Number and your password.' };
   if (!rateLimit(`cid-login:${id.toUpperCase()}`, 10, 10 * 60_000)) return { error: 'Too many attempts. Please wait a few minutes.' };
-  const r = await loginWithCollegeId(id.slice(0, 40), pw.slice(0, 200), name.slice(0, 80));
+  const r = await loginWithCollegeId(id.slice(0, 40), pw.slice(0, 200));
   if (r === 'locked') return { error: 'Too many wrong attempts. Your login is locked for 15 minutes.' };
   if (r === 'blocked') return { error: 'This account is blocked. Please contact the admin office.' };
   if (r === 'invalid' || r === 'unverified') return { error: wrong };

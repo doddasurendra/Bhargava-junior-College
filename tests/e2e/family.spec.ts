@@ -101,7 +101,6 @@ test('student: no phone sign-in; signs in with College ID (any case / spaces) + 
   const pw = qaStudentPassword(qa.otpCode);
   const f = page.locator('form').filter({ has: page.locator('input[name=collegeId]') });
   await f.locator('input[name=collegeId]').fill(qa.collegeId);
-  await f.locator('input[name=name]').fill(qa.studentName);
   await f.locator('input[name=password]').fill(pw + 'wrong');
   await f.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.locator('body')).toContainText(/incorrect/i);
