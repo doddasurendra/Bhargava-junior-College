@@ -17,7 +17,10 @@ import { search, type Doc } from './retrieve';
 import { studentResults } from '../school/academics';
 import { duesForStudent, duesList } from '../school/accounts';
 import { allBatches, batchOf, myBatchIds, roomOf, studentsById, visibleStudentIds } from '../school/common';
-import { timetable } from '../records/collections';
+import { homeworkSubmissions, timetable } from '../records/collections';
+import { attendanceAnalytics } from '../school/attendanceTools';
+import { subjectComparison } from '../school/performance';
+import { listHomework } from '../school/backoffice';
 import { myLeave } from '../school/staffAttendance';
 import { addDays, formatDate, weekday } from '../dates';
 import { studentFile, studentSignals } from '../school/mentoring';
@@ -139,6 +142,53 @@ async function answer(user: Staff, intent: Intent): Promise<{ result: Answer; st
   switch (intent.kind) {
     case 'clarify':
       return { result: { kind: 'none', text: 'Do you mean students’ attendance (try “students below 75% attendance” or “students below 75% attendance in JEE-1A”) or your own staff attendance (My attendance page)?' }, studentIds: [] };
+    case 'stats': {
+      const none = (text: string) => ({ result: { kind: 'none' as const, text }, studentIds: [] as string[] });
+      const rec = (text: string, lines: [string, string][], href: string) => ({ result: { kind: 'record' as const, text, lines, href }, studentIds: [] as string[] });
+      if (intent.what === 'enrolled') {
+        if (!can(user, 'students.view')) return none('Your role can’t view student records.');
+        const vis = await visibleStudents(user);
+        const ids = new Set(vis.map((s) => s.id));
+        const lines = (await allBatches()).filter((b) => b.data.active).map((b): [string, string] => [b.data.name, `${b.data.studentIds.filter((x) => ids.has(x)).length} students`]).filter(([, v]) => !v.startsWith('0 '));
+        return rec(`${vis.length} students with a College ID${can(user, 'academics.view') ? '' : ' in your classes'}`, lines, '/crm/students');
+      }
+      if (intent.what === 'attendance') {
+        if (!can(user, 'academics.view') && !can(user, 'attendance.mark')) return none('Your role can’t view attendance analytics.');
+        const t = todayIST();
+        const a = await attendanceAnalytics(user, { from: addDays(t, -29), to: t });
+        if (!a.registers) return none('No attendance registers in the last 30 days for the classes you can see.');
+        const lines: [string, string][] = [
+          ['Today', a.today_.pct === null ? `not marked yet (${a.today_.unmarked} students unmarked)` : `${a.today_.pct}% · ${a.today_.absent} absent · ${a.today_.unmarked} unmarked`],
+          ['Last 30 days', `${a.overall.pct ?? '–'}% (${a.registers} registers)`],
+          ...a.byBatch.map((b): [string, string] => [b.name, `${b.pct ?? '–'}%`]),
+          ['Below 75%', `${a.below.length} students`],
+        ];
+        return rec(`Attendance · ${a.totalStudents} students`, lines, '/crm/analytics');
+      }
+      if (intent.what === 'performance') {
+        if (!can(user, 'academics.view') && !can(user, 'attendance.mark')) return none('Your role can’t view class performance.');
+        const rows = (await subjectComparison(user)).filter((r) => r.avg !== null);
+        return rows.length ? rec('Average % by batch and subject (published tests)', rows.map((r): [string, string] => [`${r.batch} · ${r.subject}`, `${Math.round(r.avg!)}%`]), '/crm/analytics') : none('No published test results yet for the classes you can see.');
+      }
+      if (intent.what === 'admissions') {
+        if (!can(user, 'lead.viewAll') && !can(user, 'lead.call')) return none('Your role can’t view admissions data.');
+        const rows = await listLeads(user, {});
+        const by = new Map<string, number>();
+        for (const r of rows) by.set(r.lead.status, (by.get(r.lead.status) ?? 0) + 1);
+        const month = todayIST().slice(0, 7);
+        const fresh = rows.filter((r) => (r.lead.createdAt ?? '').slice(0, 7) === month).length;
+        return rec(`${rows.length} enquiries${can(user, 'lead.viewAll') ? '' : ' assigned to you'} · ${fresh} new this month`, [...by].sort((a, b) => b[1] - a[1]).map(([k, v]): [string, string] => [k.replace(/_/g, ' '), String(v)]), '/crm/leads');
+      }
+      // homework_review: submissions waiting for this teacher's review
+      if (!can(user, 'homework.assign') && !can(user, 'academics.manage')) return none('Your role doesn’t review homework.');
+      const { open, past } = await listHomework(user);
+      const lines: [string, string][] = [];
+      for (const h of [...open, ...past]) {
+        const waiting = (await homeworkSubmissions.list(getRecordStore(), { k1: h.id })).filter((x) => x.data.status !== 'reviewed').length;
+        if (waiting) lines.push([`${h.batch} · ${h.subject}: ${h.title}`, `${waiting} to review`]);
+      }
+      return lines.length ? rec('Homework submissions waiting for review', lines, '/crm/homework') : none('No homework submissions are waiting for review.');
+    }
     case 'mine': {
       // only the signed-in staff member's own records
       if (intent.what === 'leave') {

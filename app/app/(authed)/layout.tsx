@@ -32,7 +32,7 @@ export default async function AppShell({ children }: { children: ReactNode }) {
   const lang = getLang();
   const { fees, bsat, hostel } = await getContent();
   return (
-    <div className="mx-auto min-h-screen max-w-md bg-bg pb-20">
+    <div className="mx-auto min-h-screen max-w-md bg-bg pb-40">
       <header className="sticky top-0 z-30 border-b border-line bg-surface/95 px-4 py-3 backdrop-blur print:hidden">
         <div className="flex items-center gap-3">
           <Link href="/app" aria-label="Home">

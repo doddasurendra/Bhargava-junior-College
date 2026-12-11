@@ -22,14 +22,14 @@ Date: 11 December 2026. The work is built into the existing website, the parent/
 | Suggestions | Follow-up chips after each answer. Opening chips come from real records (today's attendance status, homework due, next test, latest marks, new notices) through `/api/assistant/suggest`. Visitors get admission topics. At most four. | personal.ts, ChatWidget |
 | Chat UI | Copy, Listen (read aloud), Regenerate, Stop generation, voice typing (the words land in the text box so you can correct them before sending, EN/తె/हि), a "read every answer aloud" toggle, a "🔒 Private" badge, a "Signed in as parent" header, Clear. It is also shown inside the parent/student app now. | components/ChatWidget.tsx, app/app/(authed)/layout.tsx |
 | Voice UI | Unclear speech gets the agreed wording ("క్షమించండి, మీరు చెప్పింది సరిగ్గా అర్థం కాలేదు. మరొకసారి చెప్పగలరా?" / "Sorry, I couldn't understand that clearly. Could you repeat?"). With mid confidence (0.40–0.65) the transcript is shown for you to confirm or correct, and nothing is sent until then. Repeated words are removed. There is a type-or-correct box, a Replay button, follow-up chips and a full-screen button on phones. Answers are spoken in the language they are written in. Strict turn-taking is unchanged. | components/VoiceAgent.tsx, lib/voice/turnTaking.ts |
-| Staff | `/crm/college-assistant` now answers "Show my assigned classes", "Show today's / tomorrow's timetable" and "Show my leave status", from the user's own records only. | lib/staffAssistant |
+| Staff | `/crm/college-assistant` now also answers, always scoped to what the user may see. **Teachers:** "Show my assigned classes", "today's / tomorrow's timetable", "my leave status", "Show attendance summary" (their own batches), "Show pending assignments" (submissions waiting for review), "Generate class report" (average % by batch and subject). **Principal / management:** "How many students are enrolled?", "What is the attendance percentage?" (today, last 30 days, by batch, number below 75%), "Show department performance", "Show admission statistics" (enquiries by status, new this month). Admissions data is refused for roles without access to leads. | lib/staffAssistant |
 
 ## Tests
 
 Automated:
 - `lib/assistant/nlu.test.ts` and `personal.test.ts` cover every example in the brief: typo correction, Tenglish to Telugu, follow-ups, a visitor being sent to sign in, the wrong child name, a forged child key from the browser, two children, no consent, pending and applicant profiles, students and fees, low confidence, and the audit row.
 - `lib/rag/rag.test.ts` covers the swimming-pool not-found case. `lib/voice/turnTaking.test.ts` covers the wording, review and dedupe. `lib/staffAssistant/parse.test.ts` covers the new staff questions.
-- 373 of 374 unit tests pass. The one failure, `lib/brochure.test.ts` ("expected 8, got 10"), was already failing before this work: it was not updated when 09/10 were added to Why Bhargava in commit 6369d47.
+- All 375 unit tests pass. `lib/brochure.test.ts` had been failing since commit 6369d47 (it still expected 8 Why Bhargava items after 09 and 10 were added); the test was updated to 10.
 - `tests/e2e/voice-turn-taking.spec.ts` passes against the local production build (it uses a fake recogniser).
 
 Manual checks in Chrome (local production build, demo parent of Nikhil Murthy):
@@ -54,14 +54,14 @@ Manual checks in Chrome (local production build, demo parent of Nikhil Murthy):
 | 16 | "Does the college have a swimming pool?" | Honest "not found" | "I couldn't find verified information…" | Pass after fix |
 
 | 17 | Visitor: "What is the NEET fee for my son?", "My son wants to join MPC, what are the fees?", "When is the BSAT exam for my daughter?" | Admission answers, no sign-in wall | First release showed the sign-in prompt; fixed in ffe78a8. Now answers with the fee table, programs and BSAT | Pass after fix (checked live) |
-| 18 | Phone width 360×740 (Playwright): chat open, voice sheet | Nothing squeezed or overlapping | Input row fits; voice sheet shows every button | Pass (home page only) |
+| 18 | Phone width 360×740 (Playwright): website chat, voice sheet, parent app with chat open | Nothing squeezed or overlapping | Input rows fit; voice sheet shows every button; the chat button sits above the app's bottom bar. It covered the last link on the app home, so more bottom padding was added and re-checked | Pass after fix |
+| 19 | Staff questions on local data, as the principal and as a teacher (V. Naresh) | Real counts, scoped by role | Principal: 33 students, 93.5% attendance over 30 days, 241 enquiries by status. Teacher: only their 13 students and 2 classes, today's 4 periods, admissions refused | Pass |
 
 **Live production check (bhargava-junior-college.vercel.app, after ffe78a8):** checked as a visitor. The three prospective-parent questions get public answers. "my son attendance today" gets the sign-in prompt. "Does the college have a swimming pool?" gets "not found". The admissions follow-up keeps its topic, and `/api/assistant/suggest` returns the visitor chips. A signed-in personal question was **not** run on production: production sign-in needs real QA credentials, and I don't sign in to the live site. That path was tested on the local build and in unit tests.
 
 **Not tested (needs a person or a device):**
 - Real spoken Telugu, English and mixed speech.
 - Background noise, Bluetooth headsets, Android and iPhone microphones.
-- Phone-width layout inside the signed-in `/app` (only the public home page was checked at 360 px).
 - Slow internet.
 - The mid-confidence review step with a real recogniser.
 - Live AI answers (Claude or Gemini). No AI key is set locally, so every public answer above came from the keyword knowledge base.
@@ -72,7 +72,6 @@ Manual checks in Chrome (local production build, demo parent of Nikhil Murthy):
 - **Server speech-to-text** (accent handling, real noise reduction, reliable Telugu-English mixed recognition): needs a cloud STT key (Azure Speech or Google Cloud Speech). Recognition still uses the browser. The browser's own noise suppression and echo cancellation are on.
 - **Male / female Telugu voice choice:** Azure has both, but it needs `AZURE_SPEECH_KEY` and `AZURE_SPEECH_REGION`. Without them the device's voice is used.
 - **Semantic (vector) search:** needs an embeddings key (`VOYAGE_API_KEY`). Retrieval is BM25 keyword search with typo correction and Telugu/Hindi expansion.
-- **Principal / management chat in the CRM:** the existing college assistant already covers attendance below X%, dues, leads and student lookup. Institution-wide statistics stay on the dashboards and analytics pages.
 
 ## Credentials still needed
 

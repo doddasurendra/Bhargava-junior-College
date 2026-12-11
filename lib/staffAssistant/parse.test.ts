@@ -21,4 +21,15 @@ describe('staff assistant question parser', () => {
     expect(parseQuery('Show my leave status')).toEqual({ kind: 'mine', what: 'leave', day: 'today' });
     expect(parseQuery('What is the attendance?')).toEqual({ kind: 'clarify', about: 'attendance' });
   });
+  it('principal / management / teacher summaries', () => {
+    expect(parseQuery('How many students are enrolled?')).toEqual({ kind: 'stats', what: 'enrolled' });
+    expect(parseQuery('What is the attendance percentage?')).toEqual({ kind: 'stats', what: 'attendance' });
+    expect(parseQuery('Show attendance summary')).toEqual({ kind: 'stats', what: 'attendance' });
+    expect(parseQuery('Show department performance')).toEqual({ kind: 'stats', what: 'performance' });
+    expect(parseQuery('Generate class report')).toEqual({ kind: 'stats', what: 'performance' });
+    expect(parseQuery('Show admission statistics')).toEqual({ kind: 'stats', what: 'admissions' });
+    expect(parseQuery('Show pending assignments')).toEqual({ kind: 'stats', what: 'homework_review' });
+    // the threshold question keeps its own lookup
+    expect(parseQuery('students below 75% attendance')).toMatchObject({ kind: 'attendance', below: 75 });
+  });
 });

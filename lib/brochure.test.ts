@@ -22,7 +22,7 @@ describe('official brochure content', () => {
     const t = BROCHURE.en;
     expect(t.cover.title).toBe('Two Years. One Dream.');
     expect(t.cover.recognised).toBe('Recognised by Govt. of Telangana, College Code: 58560');
-    expect(t.different.items).toHaveLength(8);
+    expect(t.different.items).toHaveLength(10); // 09 Knowledge Base and 10 Open Book added in 6369d47
     expect(t.different.beyond).toHaveLength(4);
     expect(t.parents.items).toHaveLength(6);
     expect(t.evolve.steps.map((s) => s.t[0]).join('')).toBe('EVOLVE');
