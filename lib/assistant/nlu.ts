@@ -89,7 +89,7 @@ const PHRASES: [RegExp, string][] = [
  */
 const TENGLISH: Record<string, string> = {
   entha: 'how much', enta: 'how much', enthaa: 'how much', yenta: 'how much', yentha: 'how much', enni: 'how many', ennii: 'how many',
-  ela: 'how', elaa: 'how', yela: 'how', emi: 'what', emiti: 'what', enti: 'what', yenti: 'what', endhuku: 'why', enduku: 'why', yenduku: 'why', eppudu: 'when', yeppudu: 'when', ekkada: 'where', yekkada: 'where',
+  ela: 'how', elaa: 'how', yela: 'how', emiti: 'what', enti: 'what', yenti: 'what', endhuku: 'why', enduku: 'why', yenduku: 'why', eppudu: 'when', yeppudu: 'when', ekkada: 'where', yekkada: 'where',
   naa: 'my', na: 'my', maa: 'my', mana: 'our', meeru: 'you', nenu: 'i', nannu: 'me',
   abbayi: 'son', abbai: 'son', kodukku: 'son', koduku: 'son', ammayi: 'daughter', ammai: 'daughter', kuthuru: 'daughter', kuturu: 'daughter', pillalu: 'children', pilladu: 'son', pilla: 'daughter',
   ivala: 'today', ivvala: 'today', eeroju: 'today', iroju: 'today', ivaala: 'today', ninna: 'yesterday', ninnaa: 'yesterday', monna: 'daybeforeyesterday', repu: 'tomorrow', reepu: 'tomorrow',
@@ -99,7 +99,7 @@ const TENGLISH: Record<string, string> = {
   gurinchi: 'about', ki: 'to', lo: 'in', ga: '', gaa: '', andi: '', garu: '', ra: '', amma: '', nanna: '',
 };
 /** Words that only appear in romanised Telugu — enough on their own to switch the reply to Telugu. */
-const TENGLISH_STRONG = /\b(entha|enta|enthaa|yentha|enni|ela|elaa|emi|emiti|enti|yenti|endhuku|enduku|eppudu|ekkada|naa|maa|abbayi|abbai|koduku|ammayi|ammai|kuthuru|ivala|ivvala|eeroju|ninna|monna|repu|unda|undi|ledu|raledu|vachada|vachindi|kavali|cheppandi|chupinchu|kattali|baaki|gurinchi|andi|garu)\b/i;
+const TENGLISH_STRONG = /\b(entha|enta|enthaa|yentha|enni|ela|elaa|emiti|enti|yenti|endhuku|enduku|eppudu|ekkada|naa|maa|abbayi|abbai|koduku|ammayi|ammai|kuthuru|ivala|ivvala|eeroju|ninna|monna|repu|unda|undi|ledu|raledu|vachada|vachindi|kavali|cheppandi|chupinchu|kattali|baaki|gurinchi|andi|garu)\b/i;
 
 /** Hindi in English letters (the site also serves Hindi). */
 const HINGLISH: Record<string, string> = { kitna: 'how much', kitne: 'how many', kya: 'what', kyon: 'why', kyun: 'why', kab: 'when', aaj: 'today', mera: 'my', meri: 'my', beta: 'son', beti: 'daughter', batao: 'tell', hai: '' };
@@ -247,9 +247,11 @@ function nameOf(raw: string): string | null {
 }
 
 /** Fees questions about the college's published fee table ("What is the NEET fee?") are public, not personal. */
-const PUBLIC_FEES = /\b(neet|jee|iit|mpc|bipc|long term|hostel|course|program|programme|structure|scholarship|bsat|per year|yearly|admission fees?)\b/;
+const PUBLIC_FEES = /\b(neet|jee|iit|mpc|bipc|long term|hostel|course|courses|program|programme|structure|scholarship|bsat|per year|yearly|admission|admissions|join|joining|apply|ssc|10th|gpa|eligibility|seat|seats)\b/;
 /** Exam questions about the course/entrance exams (JEE, NEET dates) are public. */
-const PUBLIC_EXAM = /\b(neet|jee|eamcet|eapcet|mains?|advanced|entrance|bsat)\b/;
+const PUBLIC_EXAM = /\b(neet|jee|eamcet|eapcet|mains?|advanced|entrance|bsat|scholarship|admission|join)\b/;
+/** Admission-shaped questions ("my daughter got 9.8 GPA, how much scholarship?") are never about enrolled marks. */
+const ADMISSION = /\b(scholarship|bsat|ssc|10th|gpa|admission|admissions|join|joining|apply|eligib\w*|seat|seats)\b/;
 
 const FOLLOW_UP = /^(and|what about|how about|also|then|same|for|on)\b|^(and )?(yesterday|today|tomorrow|this ?week|this ?month|monday|tuesday|wednesday|thursday|friday|saturday|maths|physics|chemistry|biology|botany|zoology|english)\b|\b(he|she|him|her|his)\b/;
 
@@ -266,8 +268,10 @@ export function understand(input: string, ctx: Context = {}): Understanding {
   const subject = SUBJECTS.find(([re]) => re.test(n) || re.test(raw))?.[1] ?? null;
   let personalMarker = MINE.test(n) || TE.mine.test(raw) || HI.mine.test(raw);
 
-  if (intent === 'fees' && PUBLIC_FEES.test(n) && !personalMarker) intent = null;
-  if (intent === 'exams' && PUBLIC_EXAM.test(n) && !personalMarker) intent = null;
+  // college fee table / entrance exams / admission questions are public even when a parent says "my son"
+  if (intent === 'fees' && PUBLIC_FEES.test(n)) intent = null;
+  if (intent === 'exams' && PUBLIC_EXAM.test(n)) intent = null;
+  if ((intent === 'marks' || intent === 'progress') && ADMISSION.test(n)) intent = null;
 
   // Follow-ups: "and yesterday?", "what about maths?", "how many marks did he get?" reuse the last personal intent.
   let followUp = false;

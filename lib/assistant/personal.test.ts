@@ -45,6 +45,8 @@ describe('personal answers: who may see what', () => {
     expect(r?.links[0].href).toBe('/app/login');
     expect(await ask('What is the NEET fee?', { kind: 'visitor' })).toBeNull();
     expect(await ask('Which courses are available?', { kind: 'visitor' })).toBeNull();
+    // prospective parents talk about "my son/daughter": admission questions are never a sign-in wall
+    for (const q of ['What is the NEET fee for my son?', 'My daughter got 9.8 GPA in SSC, how much scholarship will she get?', 'My son wants to join MPC, what are the fees?', 'When is the BSAT exam for my daughter?', 'my son fees']) expect(await ask(q, { kind: 'visitor' }), q).toBeNull();
   });
 
   it('spec: "my sun attandance yestarday" → the signed-in parent’s child, yesterday, with the teacher remark', async () => {
@@ -110,6 +112,8 @@ describe('personal answers: who may see what', () => {
     const me = { key: 's:s-asha', kind: 'student' as const, studentId: 's-asha', leadId: 'l1', name: 'Asha Rao', collegeId: 'BJC-2026-JEE-001' };
     expect((await ask('what are my pending fees', family([me], me)))?.reply).toMatch(/parent or guardian/);
     expect((await ask('What is my timetable today?', family([me], me)))?.reply).toMatch(/09:00–10:00 Physics/);
+    // a signed-in parent asking the college fee for a program gets the public table, not their dues
+    expect(await ask('What is the NEET fee for my son?', family([asha], asha))).toBeNull();
   });
 
   it('low confidence asks to confirm before opening records', async () => {

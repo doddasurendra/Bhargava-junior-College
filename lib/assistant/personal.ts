@@ -45,6 +45,8 @@ export interface PersonalReply {
   private: true;
 }
 
+const ENROLLED_ONLY: PersonalIntent[] = ['attendance', 'absence_reason', 'homework', 'timetable', 'teacher_contact'];
+
 type Enrolled = Extract<Profile, { kind: 'parent' | 'student' }>;
 const enrolledOf = (u: AppUser) => u.profiles.filter((p): p is Enrolled => (p.kind === 'parent' || p.kind === 'student') && !(p.kind === 'student' && p.pending));
 const first = (name: string) => name.split(' ')[0];
@@ -133,7 +135,9 @@ export async function personalAnswer(un: Understanding, viewer: Viewer, ctx: Con
   const intent = un.intent;
   if (!intent) return null;
   const lang = un.lang;
-  if (viewer.kind === 'visitor') return un.personalMarker ? SIGN_IN(lang) : null;
+  // Visitors: only questions that can only mean an enrolled student get the sign-in prompt; fees, marks, exams
+  // and materials may be prospective parents asking about admission, so the public assistant answers them.
+  if (viewer.kind === 'visitor') return un.personalMarker && ENROLLED_ONLY.includes(intent) ? SIGN_IN(lang) : null;
   const { u } = viewer;
   const mine = enrolledOf(u);
   // applicants, alumni, pending sign-ups: no student records yet → only "my …" questions get an explanation

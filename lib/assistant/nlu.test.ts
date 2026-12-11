@@ -26,6 +26,7 @@ describe('detectLang', () => {
     expect(detectLang('फीस कितनी है')).toEqual({ lang: 'hi', tenglish: false });
     expect(detectLang('Na son attendance entha?')).toEqual({ lang: 'te', tenglish: true });
     expect(detectLang('What is the NEET fee?')).toEqual({ lang: 'en', tenglish: false });
+    expect(detectLang('What is the EMI for the fees?')).toEqual({ lang: 'en', tenglish: false });
   });
 });
 
