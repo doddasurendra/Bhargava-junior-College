@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { clientIp, deviceFromUA, fail, ok, parseBody, rateLimit } from '@/lib/api';
 import { assistantTurn, giveConsent } from '@/lib/assistant/session';
+import { contextSchema } from '@/lib/assistant/contextSchema';
+import { currentViewer } from '@/lib/assistant/personal';
 import { attributionSchema } from '@/lib/validation';
 
 export const dynamic = 'force-dynamic';
@@ -13,9 +15,10 @@ const schema = z.object({
   /** the visitor tapped "I agree" */
   consent: z.literal(true).optional(),
   attribution: attributionSchema,
+  ctx: contextSchema,
 });
 
-/** Website chat turn with the AI admission assistant. */
+/** Website chat turn: personal answers for a signed-in student/parent (from the session cookie), else the admission assistant. */
 export async function POST(req: Request) {
   const ip = clientIp(req);
   if (!rateLimit(`assistant:${ip}`, 20, 60_000) || !rateLimit(`assistant-hour:${ip}`, 120, 60 * 60_000)) return fail('Too many messages. Please wait a moment, or call us.', 429);
@@ -30,7 +33,7 @@ export async function POST(req: Request) {
   }
   if (!d.text) return fail('Type a message.');
 
-  const r = await assistantTurn({ c: d.c, t: d.t, text: d.text, attribution: { ...d.attribution, device: d.attribution?.device ?? deviceFromUA(req) } });
+  const r = await assistantTurn({ c: d.c, t: d.t, text: d.text, attribution: { ...d.attribution, device: d.attribution?.device ?? deviceFromUA(req) }, viewer: await currentViewer(), ctx: d.ctx });
   if ('error' in r) return fail(r.error, r.status);
   return ok({ ...r });
 }
