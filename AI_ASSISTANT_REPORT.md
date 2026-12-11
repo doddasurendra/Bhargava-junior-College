@@ -53,10 +53,15 @@ Manual checks in Chrome (local production build, demo parent of Nikhil Murthy):
 | 15 | Public follow-up: admissions → "What documents are required?" | Admission documents | Admission documents | Pass after fix |
 | 16 | "Does the college have a swimming pool?" | Honest "not found" | "I couldn't find verified information…" | Pass after fix |
 
+| 17 | Visitor: "What is the NEET fee for my son?", "My son wants to join MPC, what are the fees?", "When is the BSAT exam for my daughter?" | Admission answers, no sign-in wall | First release showed the sign-in prompt; fixed in ffe78a8. Now answers with the fee table, programs and BSAT | Pass after fix (checked live) |
+| 18 | Phone width 360×740 (Playwright): chat open, voice sheet | Nothing squeezed or overlapping | Input row fits; voice sheet shows every button | Pass (home page only) |
+
+**Live production check (bhargava-junior-college.vercel.app, after ffe78a8):** checked as a visitor. The three prospective-parent questions get public answers. "my son attendance today" gets the sign-in prompt. "Does the college have a swimming pool?" gets "not found". The admissions follow-up keeps its topic, and `/api/assistant/suggest` returns the visitor chips. A signed-in personal question was **not** run on production: production sign-in needs real QA credentials, and I don't sign in to the live site. That path was tested on the local build and in unit tests.
+
 **Not tested (needs a person or a device):**
 - Real spoken Telugu, English and mixed speech.
 - Background noise, Bluetooth headsets, Android and iPhone microphones.
-- Phone-width layout: the Chrome window here would not resize below desktop width.
+- Phone-width layout inside the signed-in `/app` (only the public home page was checked at 360 px).
 - Slow internet.
 - The mid-confidence review step with a real recogniser.
 - Live AI answers (Claude or Gemini). No AI key is set locally, so every public answer above came from the keyword knowledge base.
