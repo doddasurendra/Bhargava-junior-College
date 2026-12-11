@@ -253,7 +253,9 @@ const PUBLIC_EXAM = /\b(neet|jee|eamcet|eapcet|mains?|advanced|entrance|bsat)\b/
 
 const FOLLOW_UP = /^(and|what about|how about|also|then|same|for|on)\b|^(and )?(yesterday|today|tomorrow|this ?week|this ?month|monday|tuesday|wednesday|thursday|friday|saturday|maths|physics|chemistry|biology|botany|zoology|english)\b|\b(he|she|him|her|his)\b/;
 
-export function understand(raw: string, ctx: Context = {}): Understanding {
+export function understand(input: string, ctx: Context = {}): Understanding {
+  // zero-width joiners (common in typed Telugu: టైమ్‌టేబుల్) would break word matching
+  const raw = input.replace(/[\u200B-\u200D\uFEFF]/g, '');
   const { text: n, corrections } = normalize(raw);
   const det = detectLang(raw);
   // keep the language the user chose until they write in another one (a one- or two-word reply like
@@ -284,7 +286,7 @@ export function understand(raw: string, ctx: Context = {}): Understanding {
   if (rewritten > 0.75) confidence -= 0.45;
   else if (rewritten > 0.5) confidence -= 0.3;
   if (words <= 1 && !followUp) confidence -= 0.2;
-  return { raw, normalized: n, corrections, lang, tenglish: det.tenglish, intent, personalMarker, date: date ?? (followUp ? ctx.date ?? null : null), subject: subject ?? (followUp ? ctx.subject ?? null : null), nameHint: nameOf(raw), followUp, confidence: Math.max(0, Math.min(1, confidence)) };
+  return { raw, normalized: n, corrections, lang, tenglish: det.tenglish, intent, personalMarker, date: date ?? (followUp && intent === ctx.intent ? ctx.date ?? null : null), subject: subject ?? (followUp && intent === ctx.intent ? ctx.subject ?? null : null), nameHint: nameOf(raw), followUp, confidence: Math.max(0, Math.min(1, confidence)) };
 }
 
 /**

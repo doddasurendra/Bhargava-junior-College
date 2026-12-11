@@ -204,10 +204,21 @@ export function resetIndex() {
 
 export const MIN_SCORE = 1.2;
 
+/** Words that say nothing about WHAT is asked ("does the college have…"): a hit matching only these is no answer. */
+const GENERIC = new Set(terms('college colleges bhargava junior does there tell know want please detail details information info give show which need like would could should also available some get provide offer much many student students parent parents campus bjc hyderabad'));
+
 export function retrieve(c: Content, question: string, k = 3) {
   const idx = indexFor(c);
   const query = rewriteQuery(question, idx.vocab);
-  const hits = search(idx.docs, query, k * 2).filter((h) => h.score >= MIN_SCORE);
+  // the question's specific words (incl. synonym/language expansions); "swimming pool" must appear for a pool answer
+  const specific = [...new Set(terms(query))].filter((t) => !GENERIC.has(t));
+  const covers = (id: string) => {
+    if (!specific.length) return true;
+    const ch = idx.chunks.find((x) => x.id === id)!;
+    const words = new Set(terms(`${ch.title} ${ch.section} ${ch.text}`));
+    return specific.some((t) => words.has(t));
+  };
+  const hits = search(idx.docs, query, k * 2).filter((h) => h.score >= MIN_SCORE && covers(h.id));
   // de-duplicate by section+title, keep the best
   const seen = new Set<string>();
   const out = [];

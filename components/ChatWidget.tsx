@@ -7,10 +7,14 @@ import { CHIPS, GREETING, reply as localReply, type BotFacts } from '@/lib/chat/
 import { getAttribution, postJson } from '@/lib/attribution';
 import { Consent, PhoneInput } from './forms';
 
-type Line = { key: string; from: 'user' | 'bot' | 'staff' | 'system'; text: string; links?: { label: string; href: string }[]; name?: string | null; quick?: boolean };
+type Line = { key: string; from: 'user' | 'bot' | 'staff' | 'system'; text: string; links?: { label: string; href: string }[]; name?: string | null; quick?: boolean; /** personal answer: shown only here, never stored */ priv?: boolean; suggestions?: string[]; /** the question that produced this answer (Regenerate) */ q?: string };
+type Ctx = Record<string, unknown>;
+type Opening = { role: 'visitor' | 'parent' | 'student'; name: string | null; chips: { label: string; ask: string }[] };
+const MIC_LANGS = [['en-IN', 'EN'], ['te-IN', 'తె'], ['hi-IN', 'हि']] as const;
 type Session = { c: string; t: string; mode: 'bot' | 'live' };
 type Stage = 'bot' | 'form' | 'live' | 'closed';
 
+type SpeechRec = { lang: string; interimResults: boolean; continuous: boolean; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onerror: ((e: { error: string }) => void) | null; onend: (() => void) | null; start: () => void; stop: () => void; abort: () => void };
 const SESSION_KEY = 'bjc_chat';
 const store = {
   get: (): Session | null => {
@@ -41,6 +45,9 @@ interface TurnResponse {
   consent: boolean;
   live: boolean;
   handoffForm: { reason: string } | null;
+  suggestions?: string[];
+  ctx?: Ctx;
+  private?: boolean;
 }
 
 export function ChatWidget({ facts }: { facts: BotFacts }) {
@@ -64,6 +71,22 @@ export function ChatWidget({ facts }: { facts: BotFacts }) {
   const lastAt = useRef<string | null>(null);
   const seen = useRef(new Set<string>());
   const scroller = useRef<HTMLDivElement>(null);
+  // conversation context (last intent / child / topic / language) echoed to the server; hints only
+  const ctx = useRef<Ctx>({});
+  const inflight = useRef<AbortController | null>(null);
+  const [opening, setOpening] = useState<Opening | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+  const [readAloud, setReadAloud] = useState(false);
+  const [micLang, setMicLang] = useState<(typeof MIC_LANGS)[number][0]>('en-IN');
+  const [listening, setListening] = useState(false);
+  const recRef = useRef<{ stop: () => void; abort: () => void } | null>(null);
+
+  // Opening suggestions from the signed-in user's real records (visitors get admission topics).
+  useEffect(() => {
+    if (!open || opening) return;
+    fetch('/api/assistant/suggest').then((r) => r.json()).then((d) => d?.ok && setOpening(d as Opening)).catch(() => undefined);
+  }, [open, opening]);
+  useEffect(() => () => { inflight.current?.abort(); recRef.current?.abort(); if ('speechSynthesis' in window) window.speechSynthesis.cancel(); }, []);
 
   const saveSession = (s: Session | null) => {
     setSession(s);
@@ -178,7 +201,24 @@ export function ChatWidget({ facts }: { facts: BotFacts }) {
     setLines((l) => [...l, { key: `pending-u${Date.now()}`, from: 'user', text }]);
     setTyping(true);
     setError(null);
-    const r = await postJson<TurnResponse>('/api/assistant', { c: session?.c, t: session?.t, text, ...opts, attribution: getAttribution() });
+    inflight.current?.abort();
+    const ctrl = new AbortController();
+    inflight.current = ctrl;
+    let r: { ok: boolean; error?: string } & Partial<TurnResponse>;
+    try {
+      const res = await fetch('/api/assistant', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal, body: JSON.stringify({ c: session?.c, t: session?.t, text, ...opts, attribution: getAttribution(), ctx: ctx.current }) });
+      const data = await res.json().catch(() => ({}));
+      r = { ...data, ok: res.ok && data.ok !== false, error: data.error ?? (res.ok ? undefined : 'Something went wrong. Please try again.') };
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') {
+        setTyping(false);
+        setLines((l) => [...l, { key: `stop${Date.now()}`, from: 'system', text: 'Stopped.' }]);
+        return;
+      }
+      r = { ok: false, error: 'Network error. Please check your connection and try again.' };
+    }
+    if (inflight.current !== ctrl) return; // a newer question replaced this one
+    inflight.current = null;
     setTyping(false);
     if (!r.ok || !r.c || !r.t) {
       if (r.error?.includes('counsellor now')) return poll();
@@ -193,7 +233,9 @@ export function ChatWidget({ facts }: { facts: BotFacts }) {
       restored.current = true;
       saveSession(s);
     }
-    setLines((l) => [...l, { key: `b${Date.now()}`, from: 'bot', text: r.reply ?? '', links: r.links, quick: Boolean(r.fallback) }]);
+    if (r.ctx) ctx.current = r.ctx;
+    setLines((l) => [...l, { key: `b${Date.now()}`, from: 'bot', text: r.reply ?? '', links: r.links, quick: Boolean(r.fallback) && !r.private, priv: Boolean(r.private), suggestions: r.suggestions, q: text }]);
+    if (readAloud) speakText(r.reply ?? '');
     setNeedsConsent(Boolean(r.needsConsent));
     if (r.live) goLive(s);
     else if (r.handoffForm) {
@@ -237,7 +279,70 @@ export function ChatWidget({ facts }: { facts: BotFacts }) {
     goLive({ c: r.conversationId, t: r.token });
   }
 
+  /** Stop generation: cancels the pending answer. */
+  function stopAnswer() {
+    inflight.current?.abort();
+  }
+
+  async function copy(l: Line) {
+    try {
+      await navigator.clipboard.writeText(l.text);
+      setCopied(l.key);
+      setTimeout(() => setCopied((k) => (k === l.key ? null : k)), 1500);
+    } catch {
+      /* clipboard blocked */
+    }
+  }
+
+  /** Reads an answer aloud (server neural voice when configured, else this device's voice). */
+  async function speakText(text: string) {
+    if (!text) return;
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    const lang = /[\u0C00-\u0C7F]/.test(text) ? 'te' : /[\u0900-\u097F]/.test(text) ? 'hi' : 'en';
+    const clean = text.replace(/https?:\/\/\S+/g, '').replace(/[•*_#]/g, '').replace(/₹\s?/g, 'rupees ');
+    try {
+      const res = await fetch('/api/voice/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: clean.slice(0, 1500), lang }) });
+      if (res.status === 200) return void new Audio(URL.createObjectURL(await res.blob())).play().catch(() => undefined);
+    } catch {
+      /* fall back to the browser voice */
+    }
+    if (!('speechSynthesis' in window)) return;
+    const u = new SpeechSynthesisUtterance(clean);
+    u.lang = lang === 'te' ? 'te-IN' : lang === 'hi' ? 'hi-IN' : 'en-IN';
+    u.rate = 0.97;
+    window.speechSynthesis.speak(u);
+  }
+
+  /**
+   * Voice input for the chat: the recognised words go into the text box (not sent), so the person can check and
+   * correct the transcript before pressing Send.
+   */
+  function dictate() {
+    if (listening) return recRef.current?.stop();
+    const W = window as unknown as { SpeechRecognition?: new () => SpeechRec; webkitSpeechRecognition?: new () => SpeechRec };
+    const Ctor = W.SpeechRecognition || W.webkitSpeechRecognition;
+    if (!Ctor) return setError('Voice typing needs Chrome, Edge or Safari.');
+    const r = new Ctor();
+    r.lang = micLang;
+    r.interimResults = true;
+    r.continuous = false;
+    const before = input ? `${input.trim()} ` : '';
+    r.onresult = (e) => {
+      let t = '';
+      for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript;
+      setInput(`${before}${t}`.replace(/\b(\w+)( \1\b)+/gi, '$1'));
+    };
+    r.onerror = (e) => { if (e.error === 'not-allowed') setError('Microphone is blocked for this site. Allow it in the browser settings.'); };
+    r.onend = () => { setListening(false); recRef.current = null; };
+    recRef.current = r;
+    setError(null);
+    setListening(true);
+    try { r.start(); } catch { setListening(false); }
+  }
+
   function newChat() {
+    inflight.current?.abort();
+    ctx.current = {};
     saveSession(null);
     restored.current = false;
     setAgent(null);
@@ -245,6 +350,9 @@ export function ChatWidget({ facts }: { facts: BotFacts }) {
     setNeedsConsent(false);
     setLines([{ key: 'g', from: 'bot', text: GREETING.text }]);
   }
+
+  const lastBot = [...lines].reverse().find((l) => l.from === 'bot');
+  const lastBotKey = lastBot?.key;
 
   if (pathname.startsWith('/crm')) return null;
 
@@ -287,12 +395,15 @@ export function ChatWidget({ facts }: { facts: BotFacts }) {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={college.logoSrc} alt="" width={36} height={36} className="h-9 w-9 rounded-full bg-white" />
             <div className="min-w-0 flex-1">
-              <p className="truncate font-semibold">{stage === 'live' && agent ? agent : 'Bhargava Admission Assistant'}</p>
-              <p className="text-xs text-white/70">{stage === 'live' ? (agent ? 'Admissions team' : 'Waiting for a counsellor…') : 'Online · English, తెలుగు, हिंदी'}</p>
+              <p className="truncate font-semibold">{stage === 'live' && agent ? agent : opening && opening.role !== 'visitor' ? 'Bhargava Assistant' : 'Bhargava Admission Assistant'}</p>
+              <p className="text-xs text-white/70">{stage === 'live' ? (agent ? 'Admissions team' : 'Waiting for a counsellor…') : opening && opening.role !== 'visitor' ? `Signed in as ${opening.role} · English, తెలుగు, हिंदी` : 'Online · English, తెలుగు, हिंदी'}</p>
             </div>
-            {(stage === 'bot' || stage === 'form') && session && (
+            <button type="button" onClick={() => { setReadAloud((v) => !v); if ('speechSynthesis' in window) window.speechSynthesis.cancel(); }} aria-pressed={readAloud} title="Read answers aloud (voice and text together)" className="rounded-full px-2 py-1 text-sm text-white/80 hover:text-white">
+              {readAloud ? '🔊' : '🔈'}
+            </button>
+            {(stage === 'bot' || stage === 'form') && (session || lines.length > 1) && (
               <button type="button" onClick={newChat} className="rounded-full px-2 py-1 text-[11px] text-white/80 underline hover:text-white">
-                New chat
+                Clear
               </button>
             )}
           </header>
@@ -307,6 +418,7 @@ export function ChatWidget({ facts }: { facts: BotFacts }) {
                   <div className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${l.from === 'user' ? 'rounded-br-sm bg-navy text-white' : 'rounded-bl-sm bg-surface text-ink ring-1 ring-line'}`}>
                     {l.from === 'staff' && l.name && <p className="mb-0.5 text-[11px] font-semibold text-maroon dark:text-gold">{l.name}</p>}
                     {l.quick && <p className="mb-0.5 text-[10px] uppercase tracking-wider text-muted">Quick answer</p>}
+                    {l.priv && <p className="mb-0.5 text-[10px] font-semibold uppercase tracking-wider text-maroon dark:text-gold" title="Shown only to you; not saved in the chat history">🔒 Private · from your records</p>}
                     <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{l.text}</p>
                     {l.links && l.links.length > 0 && (
                       <div className="mt-2 flex flex-wrap gap-1.5">
@@ -317,10 +429,29 @@ export function ChatWidget({ facts }: { facts: BotFacts }) {
                         ))}
                       </div>
                     )}
+                    {l.from === 'bot' && l.key !== 'g' && (
+                      <div className="mt-1.5 flex gap-3 text-[11px] text-muted">
+                        <button type="button" onClick={() => copy(l)} aria-label="Copy answer" className="hover:text-heading">{copied === l.key ? '✓ Copied' : '⧉ Copy'}</button>
+                        <button type="button" onClick={() => speakText(l.text)} aria-label="Read answer aloud" className="hover:text-heading">🔊 Listen</button>
+                        {l.q && l.key === lastBotKey && !typing && (
+                          <button type="button" onClick={() => ask(l.q!)} aria-label="Regenerate answer" className="hover:text-heading">↻ Regenerate</button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
             ))}
+
+            {stage === 'bot' && !typing && lastBot?.suggestions && lastBot.suggestions.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pt-1" aria-label="Suggested follow-ups">
+                {lastBot.suggestions.map((sug) => (
+                  <button key={sug} type="button" onClick={() => ask(sug)} className="rounded-full border border-navy/30 bg-surface px-3 py-1 text-xs font-medium text-navy hover:border-gold dark:border-white/30 dark:text-white">
+                    {sug}
+                  </button>
+                ))}
+              </div>
+            )}
 
             {typing && (
               <div className="flex justify-start" aria-label="Assistant is typing">
@@ -341,6 +472,18 @@ export function ChatWidget({ facts }: { facts: BotFacts }) {
               </div>
             )}
 
+            {stage === 'bot' && lines.length <= 1 && !typing && opening && opening.role !== 'visitor' && (
+              <div className="space-y-1.5 pt-1">
+                <p className="text-[11px] text-muted">{opening.role === 'parent' ? `For ${opening.name}, from today's records:` : 'From your records today:'}</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {opening.chips.map((c) => (
+                    <button key={c.label} type="button" onClick={() => ask(c.ask)} className="rounded-full border border-maroon/40 bg-surface px-3 py-1 text-xs font-medium text-maroon hover:border-gold dark:border-gold/50 dark:text-gold">
+                      {c.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             {stage === 'bot' && lines.length <= 1 && !typing && (
               <div className="flex flex-wrap gap-1.5 pt-1">
                 {CHIPS.map((c) => (
@@ -401,9 +544,25 @@ export function ChatWidget({ facts }: { facts: BotFacts }) {
                 maxLength={1000}
                 autoComplete="off"
               />
-              <button className="btn-primary px-4 py-2" aria-label="Send" disabled={typing}>
-                ➤
-              </button>
+              {stage === 'bot' && (
+                <>
+                  <select aria-label="Voice typing language" value={micLang} onChange={(e) => setMicLang(e.target.value as typeof micLang)} className="w-12 shrink-0 rounded-lg border border-line bg-surface px-1 text-xs">
+                    {MIC_LANGS.map(([v, lbl]) => <option key={v} value={v}>{lbl}</option>)}
+                  </select>
+                  <button type="button" onClick={dictate} aria-pressed={listening} aria-label={listening ? 'Stop voice typing' : 'Voice typing: speak, check the text, then send'} title="Speak; the words appear in the box so you can correct them before sending" className={`shrink-0 rounded-full px-3 py-2 text-sm ${listening ? 'animate-pulse bg-red-600 text-white' : 'border border-line text-heading'}`}>
+                    🎙
+                  </button>
+                </>
+              )}
+              {typing ? (
+                <button type="button" onClick={stopAnswer} className="btn-outline px-3 py-2 text-sm" aria-label="Stop generating">
+                  ■ Stop
+                </button>
+              ) : (
+                <button className="btn-primary px-4 py-2" aria-label="Send">
+                  ➤
+                </button>
+              )}
             </form>
           )}
           {stage === 'bot' && (

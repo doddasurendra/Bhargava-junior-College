@@ -27,6 +27,9 @@ describe('BJC knowledge base (RAG)', () => {
 
   it('never guesses: unknown or out-of-scope questions get the verified not-found message in the visitor’s language', () => {
     expect(groundedAnswer(c, 'Who won the cricket world cup?')).toMatchObject({ found: false, text: NOT_FOUND.en });
+    // generic words ("does the college have") alone never make an answer
+    expect(groundedAnswer(c, 'Does the college have a swimming pool?')).toMatchObject({ found: false, text: NOT_FOUND.en });
+    expect(groundedAnswer(c, 'how much does it cost').found).toBe(true);
     expect(groundedAnswer(c, 'క్రికెట్ ప్రపంచ కప్ ఎవరు గెలిచారు?').text).toBe(NOT_FOUND.te);
     expect(detectLang('कौन सा कोर्स')).toBe('hi');
     const a = groundedAnswer(c, 'What are your office hours?');

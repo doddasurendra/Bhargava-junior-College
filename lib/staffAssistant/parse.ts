@@ -8,7 +8,11 @@ export type Intent =
   | { kind: 'dues' }
   | { kind: 'compare'; who: string; count: number }
   | { kind: 'leads'; category: 'hot' | 'warm' | 'cold'; notCalledToday: boolean }
-  | { kind: 'notes'; q: string };
+  | { kind: 'notes'; q: string }
+  /** the staff member's own day: assigned classes, timetable (today / tomorrow), leave requests */
+  | { kind: 'mine'; what: 'classes' | 'timetable' | 'leave'; day: 'today' | 'tomorrow' }
+  /** "What is the attendance?" — students' or the staff member's own? Ask, don't guess. */
+  | { kind: 'clarify'; about: 'attendance' };
 
 const COLLEGE_ID = /\bBJC-\d{4}-[A-Z]{2,5}-\d{3,5}\b/i;
 
@@ -22,6 +26,13 @@ export function parseQuery(raw: string): Intent {
   // "notes about fees", "search circulars on PTM", "mentor notes for stress", "policy on mobile phones"
   const notes = q.match(/^(?:search|find|show)?\s*(?:mentor\s+|counsell?or\s+|counselling\s+)?(?:notes?|circulars?|notices?|polic(?:y|ies))\s+(?:about|on|for|regarding|mentioning)\s+(.+)$/i);
   if (notes) return { kind: 'notes', q: notes[1].trim() };
+
+  // the user's own classes, timetable and leave (checked before student lookups so "my classes" isn't a name search)
+  const day = /\btomorrow\b/.test(lower) ? 'tomorrow' : 'today';
+  if (/\b(my|assigned)\s+(classes|batches|sections)\b|\bclasses (do )?i (teach|have)\b/.test(lower)) return { kind: 'mine', what: 'classes', day };
+  if (/\b(my|today'?s?|tomorrow'?s?)\s+(timetable|time table|schedule|periods)\b|\b(timetable|schedule) (for )?(today|tomorrow)\b/.test(lower)) return { kind: 'mine', what: 'timetable', day };
+  if (/\b(my\s+)?leave\s+(status|requests?|applications?)\b|\bmy leaves?\b/.test(lower)) return { kind: 'mine', what: 'leave', day };
+  if (/^(what is|what's|show|tell me)?\s*(the\s+)?attendance\s*\??$/.test(lower)) return { kind: 'clarify', about: 'attendance' };
 
   const leads = lower.match(/\b(hot|warm|cold)\s+leads?\b/);
   if (leads) return { kind: 'leads', category: leads[1] as 'hot' | 'warm' | 'cold', notCalledToday: /not (been )?called today|no call today|uncalled/.test(lower) };

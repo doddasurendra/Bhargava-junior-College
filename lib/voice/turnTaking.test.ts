@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rejectReason, stripInvitation } from './turnTaking';
+import { dedupeWords, DIDNT_CATCH, needsReview, rejectReason, stripInvitation } from './turnTaking';
 
 describe('voice turn-taking: only a real question starts an answer', () => {
   const q = (text: string, confidence = 0.9, voicedMs: number | null = 1500) => rejectReason({ text, confidence, voicedMs });
@@ -23,5 +23,16 @@ describe('voice turn-taking: only a real question starts an answer', () => {
     expect(stripInvitation('Hello! How can I help you today?')).toBe('Hello!');
     expect(stripInvitation('How can I help you today?')).toBe('How can I help you today?');
     expect(stripInvitation('Classes start at 8:30 AM.')).toBe('Classes start at 8:30 AM.');
+  });
+  it('unclear speech uses the agreed wording and mid confidence asks for review', () => {
+    expect(DIDNT_CATCH.te).toBe('క్షమించండి, మీరు చెప్పింది సరిగ్గా అర్థం కాలేదు. మరొకసారి చెప్పగలరా?');
+    expect(DIDNT_CATCH.en).toBe("Sorry, I couldn't understand that clearly. Could you repeat?");
+    expect(needsReview(0.5)).toBe(true);
+    expect(needsReview(0.9)).toBe(false);
+    expect(needsReview(0)).toBe(false);
+  });
+  it('drops stuttered repeated words in any script', () => {
+    expect(dedupeWords('my my son son attendance')).toBe('my son attendance');
+    expect(dedupeWords('మా మా అబ్బాయి')).toBe('మా అబ్బాయి');
   });
 });

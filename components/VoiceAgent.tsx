@@ -3,10 +3,10 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { college } from '@/content/college';
-import { DIDNT_CATCH, ECHO_GUARD_MS, HANDS_FREE_IDLE_MS, MAX_QUESTION_MS, NO_SPEECH_MS, rejectReason, SILENCE_END_MS } from '@/lib/voice/turnTaking';
+import { dedupeWords, DIDNT_CATCH, ECHO_GUARD_MS, HANDS_FREE_IDLE_MS, MAX_QUESTION_MS, needsReview, NO_SPEECH_MS, rejectReason, SILENCE_END_MS } from '@/lib/voice/turnTaking';
 
 /**
- * BJC AI Voice Agent — voice-to-voice only (no text input). Separate from the chat agent: its own endpoint
+ * BJC AI Voice Agent — voice first, with a text box to type or correct a question. Separate from the chat agent: its own endpoint
  * (/api/voice/turn), its own session (localStorage key), its own history. Speech recognition: the browser's
  * Web Speech API (Chrome, Edge, Safari, Android Chrome). Voice: Azure female neural voice via /api/voice/tts
  * when configured on the server, else the browser's female voice for that language.
@@ -15,25 +15,25 @@ import { DIDNT_CATCH, ECHO_GUARD_MS, HANDS_FREE_IDLE_MS, MAX_QUESTION_MS, NO_SPE
  * Strict turn-taking: one human question → one answer → stop. The microphone is on only while a question is being
  * captured (never while the assistant speaks, nor for ECHO_GUARD_MS after); nothing is spoken unless asked.
  */
-type Status = 'IDLE' | 'CONNECTING' | 'LISTENING' | 'PROCESSING' | 'SPEAKING' | 'ANSWERED' | 'ERROR';
+type Status = 'IDLE' | 'CONNECTING' | 'LISTENING' | 'REVIEW' | 'PROCESSING' | 'SPEAKING' | 'ANSWERED' | 'ERROR';
 type Lang = 'en' | 'te' | 'hi';
 const LOCALE: Record<Lang, string> = { en: 'en-IN', te: 'te-IN', hi: 'hi-IN' };
 const LANG_LABEL: Record<Lang, string> = { en: 'English', te: 'తెలుగు', hi: 'हिंदी' };
 const STATUS_TEXT: Record<Lang, Record<Status, string>> = {
-  en: { IDLE: 'Ready. Tap “Ask a question” and ask out loud.', CONNECTING: 'Starting the microphone…', LISTENING: 'Listening… ask your question, then pause or press Done.', PROCESSING: 'Thinking…', SPEAKING: 'Speaking…', ANSWERED: 'Answered. Tap to ask another question.', ERROR: 'Something went wrong.' },
-  te: { IDLE: 'సిద్ధం. “ప్రశ్న అడగండి” నొక్కి మాట్లాడండి.', CONNECTING: 'మైక్రోఫోన్ ప్రారంభమవుతోంది…', LISTENING: 'వింటోంది… మీ ప్రశ్న అడిగి ఆగండి లేదా “పూర్తి” నొక్కండి.', PROCESSING: 'ఆలోచిస్తోంది…', SPEAKING: 'మాట్లాడుతోంది…', ANSWERED: 'సమాధానం ఇచ్చింది. మరో ప్రశ్న కోసం నొక్కండి.', ERROR: 'ఏదో పొరపాటు జరిగింది.' },
-  hi: { IDLE: 'तैयार। “सवाल पूछें” दबाएँ और बोलकर पूछें।', CONNECTING: 'माइक्रोफ़ोन शुरू हो रहा है…', LISTENING: 'सुन रही है… सवाल पूछकर रुकें या “हो गया” दबाएँ।', PROCESSING: 'सोच रही है…', SPEAKING: 'बोल रही है…', ANSWERED: 'जवाब दे दिया। अगला सवाल पूछने के लिए दबाएँ।', ERROR: 'कुछ गलत हो गया।' },
+  en: { IDLE: 'Ready. Tap “Ask a question” and ask out loud.', CONNECTING: 'Starting the microphone…', LISTENING: 'Listening… ask your question, then pause or press Done.', PROCESSING: 'Thinking…', SPEAKING: 'Speaking…', ANSWERED: 'Answered. Tap to ask another question.', ERROR: 'Something went wrong.', REVIEW: 'I may have misheard. Check or correct your question, then press Send.' },
+  te: { IDLE: 'సిద్ధం. “ప్రశ్న అడగండి” నొక్కి మాట్లాడండి.', CONNECTING: 'మైక్రోఫోన్ ప్రారంభమవుతోంది…', LISTENING: 'వింటోంది… మీ ప్రశ్న అడిగి ఆగండి లేదా “పూర్తి” నొక్కండి.', PROCESSING: 'ఆలోచిస్తోంది…', SPEAKING: 'మాట్లాడుతోంది…', ANSWERED: 'సమాధానం ఇచ్చింది. మరో ప్రశ్న కోసం నొక్కండి.', ERROR: 'ఏదో పొరపాటు జరిగింది.', REVIEW: 'సరిగ్గా వినిపించకపోవచ్చు. మీ ప్రశ్నను సరిచూసి/సరిదిద్ది “పంపు” నొక్కండి.' },
+  hi: { IDLE: 'तैयार। “सवाल पूछें” दबाएँ और बोलकर पूछें।', CONNECTING: 'माइक्रोफ़ोन शुरू हो रहा है…', LISTENING: 'सुन रही है… सवाल पूछकर रुकें या “हो गया” दबाएँ।', PROCESSING: 'सोच रही है…', SPEAKING: 'बोल रही है…', ANSWERED: 'जवाब दे दिया। अगला सवाल पूछने के लिए दबाएँ।', ERROR: 'कुछ गलत हो गया।', REVIEW: 'शायद ठीक से नहीं सुना। सवाल जाँचें या ठीक करें, फिर “भेजें” दबाएँ।' },
 };
 /** Short status chip: Ready · Listening… · Thinking… · Speaking… · Answered. */
 const CHIP: Record<Lang, Record<Status, string>> = {
-  en: { IDLE: 'Ready', CONNECTING: 'Starting…', LISTENING: 'Listening…', PROCESSING: 'Thinking…', SPEAKING: 'Speaking…', ANSWERED: 'Answered', ERROR: 'Error' },
-  te: { IDLE: 'సిద్ధం', CONNECTING: 'ప్రారంభం…', LISTENING: 'వింటోంది…', PROCESSING: 'ఆలోచిస్తోంది…', SPEAKING: 'మాట్లాడుతోంది…', ANSWERED: 'సమాధానం ఇచ్చింది', ERROR: 'లోపం' },
-  hi: { IDLE: 'तैयार', CONNECTING: 'शुरू…', LISTENING: 'सुन रही है…', PROCESSING: 'सोच रही है…', SPEAKING: 'बोल रही है…', ANSWERED: 'जवाब दिया', ERROR: 'त्रुटि' },
+  en: { IDLE: 'Ready', CONNECTING: 'Starting…', LISTENING: 'Listening…', PROCESSING: 'Thinking…', SPEAKING: 'Speaking…', ANSWERED: 'Answered', ERROR: 'Error', REVIEW: 'Check' },
+  te: { IDLE: 'సిద్ధం', CONNECTING: 'ప్రారంభం…', LISTENING: 'వింటోంది…', PROCESSING: 'ఆలోచిస్తోంది…', SPEAKING: 'మాట్లాడుతోంది…', ANSWERED: 'సమాధానం ఇచ్చింది', ERROR: 'లోపం', REVIEW: 'సరిచూడండి' },
+  hi: { IDLE: 'तैयार', CONNECTING: 'शुरू…', LISTENING: 'सुन रही है…', PROCESSING: 'सोच रही है…', SPEAKING: 'बोल रही है…', ANSWERED: 'जवाब दिया', ERROR: 'त्रुटि', REVIEW: 'जाँचें' },
 };
-const BTN: Record<Lang, { ask: string; done: string; stop: string; handsFree: string; handsFreeHint: string; mic: string; micOff: string }> = {
-  en: { ask: 'Ask a question', done: 'Done', stop: 'Stop', handsFree: 'Hands-free', handsFreeHint: 'Waits for your next spoken question after each answer; turns off after 60 s with no question.', mic: 'Microphone on (listening)', micOff: 'Microphone off' },
-  te: { ask: 'ప్రశ్న అడగండి', done: 'పూర్తి', stop: 'ఆపు', handsFree: 'హ్యాండ్స్-ఫ్రీ', handsFreeHint: 'ప్రతి సమాధానం తర్వాత మీ తదుపరి ప్రశ్న కోసం వేచి ఉంటుంది; 60 సెకన్లు ప్రశ్న లేకపోతే ఆగిపోతుంది.', mic: 'మైక్రోఫోన్ ఆన్ (వింటోంది)', micOff: 'మైక్రోఫోన్ ఆఫ్' },
-  hi: { ask: 'सवाल पूछें', done: 'हो गया', stop: 'रोकें', handsFree: 'हैंड्स-फ़्री', handsFreeHint: 'हर जवाब के बाद अगले बोले गए सवाल का इंतज़ार करती है; 60 सेकंड तक सवाल न हो तो बंद हो जाती है।', mic: 'माइक्रोफ़ोन चालू (सुन रही है)', micOff: 'माइक्रोफ़ोन बंद' },
+const BTN: Record<Lang, { ask: string; done: string; stop: string; handsFree: string; handsFreeHint: string; mic: string; micOff: string; send: string; again: string; replay: string; type: string; full: string }> = {
+  en: { send: 'Send', again: 'Speak again', replay: 'Replay', type: 'Or type your question…', full: 'Full screen', ask: 'Ask a question', done: 'Done', stop: 'Stop', handsFree: 'Hands-free', handsFreeHint: 'Waits for your next spoken question after each answer; turns off after 60 s with no question.', mic: 'Microphone on (listening)', micOff: 'Microphone off' },
+  te: { send: 'పంపు', again: 'మళ్ళీ చెప్పండి', replay: 'మళ్ళీ వినండి', type: 'లేదా మీ ప్రశ్న టైప్ చేయండి…', full: 'పూర్తి స్క్రీన్', ask: 'ప్రశ్న అడగండి', done: 'పూర్తి', stop: 'ఆపు', handsFree: 'హ్యాండ్స్-ఫ్రీ', handsFreeHint: 'ప్రతి సమాధానం తర్వాత మీ తదుపరి ప్రశ్న కోసం వేచి ఉంటుంది; 60 సెకన్లు ప్రశ్న లేకపోతే ఆగిపోతుంది.', mic: 'మైక్రోఫోన్ ఆన్ (వింటోంది)', micOff: 'మైక్రోఫోన్ ఆఫ్' },
+  hi: { send: 'भेजें', again: 'फिर से बोलें', replay: 'फिर सुनें', type: 'या अपना सवाल टाइप करें…', full: 'फ़ुल स्क्रीन', ask: 'सवाल पूछें', done: 'हो गया', stop: 'रोकें', handsFree: 'हैंड्स-फ़्री', handsFreeHint: 'हर जवाब के बाद अगले बोले गए सवाल का इंतज़ार करती है; 60 सेकंड तक सवाल न हो तो बंद हो जाती है।', mic: 'माइक्रोफ़ोन चालू (सुन रही है)', micOff: 'माइक्रोफ़ोन बंद' },
 };
 const VOICED_PEAK = 12; // meter peak (0–128) that counts as voiced audio
 const POS_KEY = 'bjc_voice_pos';
@@ -70,6 +70,12 @@ export function VoiceAgent({ embedded = false }: { embedded?: boolean }) {
   const [voiceKind, setVoiceKind] = useState<'azure' | 'browser' | null>(null);
   const [supported, setSupported] = useState(true);
   const [latency, setLatency] = useState<number | null>(null);
+  const [draft, setDraft] = useState('');
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [priv, setPriv] = useState(false);
+  const spoken = useRef<{ text: string; lang: Lang } | null>(null);
+  /** conversation context (last intent, child, topic, language) echoed to the server each turn; hints only */
+  const ctxRef = useRef<Record<string, unknown>>({});
 
   const [handsFree, setHandsFree] = useState(false);
   const rec = useRef<Rec | null>(null);
@@ -165,6 +171,7 @@ export function VoiceAgent({ embedded = false }: { embedded?: boolean }) {
   async function speak(text: string, l: Lang, myTurn: number) {
     abortListening(); // belt and braces: never listen while speaking
     stopAudio();
+    if (text) spoken.current = { text, lang: l };
     if (mutedRef.current || !text) return afterAnswer(myTurn);
     setStatus('SPEAKING');
     const done = () => afterAnswer(myTurn);
@@ -217,14 +224,17 @@ export function VoiceAgent({ embedded = false }: { embedded?: boolean }) {
     const ctrl = new AbortController();
     inflight.current = ctrl;
     setHeard(text);
+    setDraft('');
     setAnswer('');
     setSources([]);
+    setSuggestions([]);
+    setPriv(false);
     setStatus('PROCESSING');
     const t0 = performance.now();
     try {
       let s: { c?: string; t?: string } = {};
       try { s = JSON.parse(localStorage.getItem(SESSION_KEY) || '{}'); } catch { /* ignore */ }
-      const res = await fetch('/api/voice/turn', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal, body: JSON.stringify({ ...s, text, lang: langRef.current }) });
+      const res = await fetch('/api/voice/turn', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal, body: JSON.stringify({ ...s, text, lang: langRef.current, ctx: { ...ctxRef.current, lang: langRef.current } }) });
       const data = await res.json().catch(() => ({}));
       if (turn.current !== myTurn) return; // Stop or a newer question replaced this one
       if (!res.ok) {
@@ -237,7 +247,13 @@ export function VoiceAgent({ embedded = false }: { embedded?: boolean }) {
       setLatency(Math.round(performance.now() - t0));
       setAnswer(data.caption ?? data.speech);
       setSources((data.sources ?? []).slice(0, 3));
-      await speak(data.speech, langRef.current, myTurn);
+      setSuggestions((data.suggestions ?? []).slice(0, 3));
+      setPriv(Boolean(data.private));
+      if (data.ctx) ctxRef.current = data.ctx;
+      // speak in the language the answer is written in (Tenglish questions get Telugu answers)
+      const said = (data.caption ?? data.speech) as string;
+      const replyLang: Lang = /[\u0C00-\u0C7F]/.test(said) ? 'te' : /[\u0900-\u097F]/.test(said) ? 'hi' : langRef.current;
+      await speak(data.speech, replyLang, myTurn);
     } catch (e) {
       if ((e as Error).name === 'AbortError') return;
       if (turn.current === myTurn) fail(navigator.onLine ? 'Could not reach the assistant. Please try again.' : 'You are offline. Check the internet connection and try again.');
@@ -284,9 +300,17 @@ export function VoiceAgent({ embedded = false }: { embedded?: boolean }) {
       try { r.abort(); } catch { /* ignore */ }
       const voicedMs = voiced.current;
       stopMeter(); // mic OFF before anything is said
-      const text = `${finals} ${interim}`.replace(/\s+/g, ' ').trim();
+      const text = dedupeWords(`${finals} ${interim}`.replace(/\s+/g, ' ').trim());
       const known = conf.filter((c) => c > 0);
-      const reason = rejectReason({ text, confidence: known.length ? known.reduce((a, b) => a + b, 0) / known.length : 0, voicedMs });
+      const confidence = known.length ? known.reduce((a, b) => a + b, 0) / known.length : 0;
+      const reason = rejectReason({ text, confidence, voicedMs });
+      // not sure we heard it right: show the transcript to confirm or correct instead of answering a guess
+      if (!reason && needsReview(confidence) && !hands) {
+        setHeard('');
+        setDraft(text);
+        setStatus('REVIEW');
+        return;
+      }
       if (!reason) return void ask(text);
       setHeard('');
       if (hands) {
@@ -402,6 +426,25 @@ export function VoiceAgent({ embedded = false }: { embedded?: boolean }) {
     try { r.stop(); } catch { /* ignore */ }
   }
 
+  /** Replay the last spoken answer (interrupts nothing else; the mic stays off). */
+  function replay() {
+    const last = spoken.current;
+    if (!last || ['CONNECTING', 'LISTENING', 'PROCESSING'].includes(statusRef.current)) return;
+    const myTurn = ++turn.current;
+    void speak(last.text, last.lang, myTurn);
+  }
+
+  /** Typed (or corrected) question: the same one-question → one-answer turn as speech. */
+  function sendTyped(e?: React.FormEvent) {
+    e?.preventDefault();
+    const text = draft.trim();
+    if (!text || statusRef.current === 'PROCESSING') return;
+    abortListening();
+    clearTimers();
+    stopAudio();
+    void ask(text);
+  }
+
   /** Releases everything: recognition, microphone, pending answer, any speech playing or queued, timers. */
   function end() {
     turn.current++;
@@ -431,6 +474,11 @@ export function VoiceAgent({ embedded = false }: { embedded?: boolean }) {
     setHeard('');
     setAnswer('');
     setSources([]);
+    setSuggestions([]);
+    setDraft('');
+    setPriv(false);
+    spoken.current = null;
+    ctxRef.current = {};
     setError(null);
     settled.current = 0;
   }
@@ -655,7 +703,7 @@ export function VoiceAgent({ embedded = false }: { embedded?: boolean }) {
         <img src={college.logoSrc} alt="" width={36} height={36} draggable={false} className="h-9 w-9 rounded-full bg-white" />
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold">BJC AI Voice Assistant</p>
-          <p className="text-xs text-white/70">Voice only · {LANG_LABEL[lang]} · <span data-testid="voice-status">{CHIP[lang][status] ?? status}</span></p>
+          <p className="text-xs text-white/70">Voice + text · {LANG_LABEL[lang]} · <span data-testid="voice-status">{CHIP[lang][status] ?? status}</span></p>
         </div>
         {!embedded && (
           <>
@@ -695,10 +743,21 @@ export function VoiceAgent({ embedded = false }: { embedded?: boolean }) {
         {(heard || answer) && (
           <div className="w-full space-y-2 rounded-xl bg-bg p-3 text-left text-sm" aria-label="Captions" data-testid="voice-captions">
             {heard && <p><span className="text-xs font-semibold uppercase text-muted">You</span><br />{heard}</p>}
-            {answer && <p><span className="text-xs font-semibold uppercase text-muted">Assistant</span><br />{answer}</p>}
+            {answer && <p><span className="text-xs font-semibold uppercase text-muted">Assistant</span>{priv && <span className="ml-2 text-[10px] font-semibold uppercase text-maroon dark:text-gold" title="From your own records; not saved in the conversation history">🔒 Private</span>}<br /><span className="whitespace-pre-wrap">{answer}</span></p>}
             {sources.length > 0 && <p className="text-xs text-muted">Sources: {sources.map((s, i) => <Link key={s.href + i} href={s.href} className="mr-2 underline">{s.label}</Link>)}</p>}
           </div>
         )}
+        {suggestions.length > 0 && !['LISTENING', 'PROCESSING', 'REVIEW'].includes(status) && (
+          <div className="flex flex-wrap justify-center gap-1.5" aria-label="Suggested follow-ups" data-testid="voice-suggestions">
+            {suggestions.map((q) => <button key={q} type="button" onClick={() => { stopAudio(); void ask(q); }} className="rounded-full border border-navy/30 px-3 py-1 text-xs text-navy dark:border-white/30 dark:text-white">{q}</button>)}
+          </div>
+        )}
+        {/* confirm or correct what was heard (REVIEW), or type instead of speaking */}
+        <form onSubmit={sendTyped} className="flex w-full gap-2" data-testid="voice-typed">
+          <label className="sr-only" htmlFor="voice-draft">{BTN[lang].type}</label>
+          <input id="voice-draft" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={BTN[lang].type} maxLength={600} autoComplete="off" className={`input flex-1 py-2 text-sm ${status === 'REVIEW' ? 'ring-2 ring-gold' : ''}`} />
+          <button className="btn-primary px-3 py-2 text-sm" disabled={!draft.trim() || busy}>{BTN[lang].send}</button>
+        </form>
         <p className="text-[10px] leading-4 text-muted">
           AI assistant, not a person. Answers come only from verified college information; it never promises seats or ranks.
           {voiceKind === 'browser' && ' Using this device’s voice.'}{latency !== null && ` Answered in ${(latency / 1000).toFixed(1)} s.`}
@@ -715,6 +774,8 @@ export function VoiceAgent({ embedded = false }: { embedded?: boolean }) {
             <button type="button" onClick={stop} disabled={!['CONNECTING', 'LISTENING', 'PROCESSING', 'SPEAKING'].includes(status)} data-testid="voice-stop" className="btn-outline px-4 py-2.5 disabled:opacity-40">⏹ {BTN[lang].stop}</button>
             {!embedded && <button type="button" onClick={close} className="btn-outline px-4 py-2.5">✕ Close</button>}
             <button type="button" onClick={toggleMute} aria-pressed={muted} className="btn-outline px-4 py-2.5">{muted ? '🔇 Unmute' : '🔊 Mute'}</button>
+            {answer && <button type="button" onClick={replay} disabled={['CONNECTING', 'LISTENING', 'PROCESSING'].includes(status)} data-testid="voice-replay" className="btn-outline px-4 py-2.5 disabled:opacity-40">↺ {BTN[lang].replay}</button>}
+            {!embedded && mobile && <button type="button" onClick={() => { setMinimized(false); setSheet((v) => (v === 'full' ? 'normal' : 'full')); }} aria-pressed={sheet === 'full'} className="btn-outline px-4 py-2.5">⤢ {BTN[lang].full}</button>}
             {(heard || answer) && <button type="button" onClick={restart} className="px-2 py-2.5 text-xs text-muted underline">Clear conversation</button>}
           </div>
         )}

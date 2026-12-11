@@ -47,6 +47,7 @@ describe('understand', () => {
     expect(understand('మా అబ్బాయి ఈ రోజు హాజరు').intent).toBe('attendance');
     expect(understand('మా అబ్బాయి ఈ రోజు హాజరు').date).toEqual({ kind: 'today' });
     expect(understand('నా మార్కులు ఎంత').intent).toBe('marks');
+    expect(understand('ఈ రోజు టైమ్\u200cటేబుల్ ఏమిటి?').intent).toBe('timetable');
     expect(understand('मेरे बेटे की फीस बकाया').intent).toBe('fees');
   });
   it('spec: "My daughter was absent yesterday" → attendance for yesterday', () => {
@@ -63,6 +64,8 @@ describe('understand', () => {
     expect(u.intent).toBe('marks');
     expect(u.personalMarker).toBe(true);
     expect(u.followUp).toBe(true);
+    // a new intent does not inherit the previous question's date
+    expect(understand('How many marks did he get?', { intent: 'attendance', date: { kind: 'month' } }).date).toBeNull();
   });
   it('public fee and entrance-exam questions are NOT personal', () => {
     expect(understand('What is the NEET fee?').intent).toBeNull();

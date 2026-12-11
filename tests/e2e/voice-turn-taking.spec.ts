@@ -136,7 +136,7 @@ test('voice: one question → one answer → silence; no self-listening; Stop; c
   await expect(status).toHaveText('Answered', { timeout: 10_000 });
   expect(turns.length).toBe(2);
   l = await log(p);
-  expect(l.filter((e) => e[0] === 'speak').at(-1)?.[2]).toMatch(/didn't catch that/);
+  expect(l.filter((e) => e[0] === 'speak').at(-1)?.[2]).toMatch(/couldn't understand that clearly/);
 
   // 6. Stop while speaking: silent at once, mic off, nothing more
   await panel.getByTestId('voice-ask').click();

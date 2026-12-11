@@ -48,9 +48,10 @@ const PUBLIC_NEXT: [RegExp, string[]][] = [
   [/^Campus visits/i, ['Which courses are available?', 'What documents are required?']],
   [/^(About|Contact)/i, ['Which courses are available?', 'Admission process']],
 ];
-function publicContext(content: Awaited<ReturnType<typeof botContent>>, q: string, lang: Context['lang']): { ctx: Context; suggestions: string[] } {
+function publicContext(content: Awaited<ReturnType<typeof botContent>>, q: string, prevTopic: string | null | undefined, lang: Context['lang']): { ctx: Context; suggestions: string[] } {
+  // the question's own topic wins; a short follow-up without one keeps the previous topic
   const top = retrieve(content, q, 1).hits[0];
-  const topic = top?.section ?? null;
+  const topic = top?.section ?? prevTopic ?? null;
   return { ctx: { topic, lang }, suggestions: (topic && PUBLIC_NEXT.find(([re]) => re.test(topic))?.[1]) || [] };
 }
 
@@ -130,7 +131,7 @@ export async function assistantTurn(p: { c?: string; t?: string; text: string; a
         handoffForm = { reason: r.effects.handoff.reason };
       }
     }
-    const pc = publicContext(await botContent(), withTopic(un.normalized || p.text, p.ctx?.topic), un.lang);
+    const pc = publicContext(await botContent(), un.normalized || p.text, p.ctx?.topic, un.lang);
     return { ...base, reply: r.text, links: dedupe(r.effects.links ?? []), fallback: false, needsConsent: Boolean(r.effects.needsConsent) && !consent, live, handoffForm, ...pc };
   } catch (e) {
     if (!(e instanceof AssistantUnavailable)) console.error('[assistant] turn failed', (e as Error).message);
@@ -144,9 +145,11 @@ export async function assistantTurn(p: { c?: string; t?: string; text: string; a
     const ACTIONS = ['greeting', 'visit', 'track', 'handoff', 'rank'];
     if (!ACTIONS.includes(fb.intent)) {
       // spelling fixes + the previous topic for short follow-ups ("What documents are required?")
-      const q = withTopic(un.corrections.length ? `${p.text} ${un.normalized}` : p.text, p.ctx?.topic);
+      // the question as asked (plus spelling fixes) first; only if that finds nothing, add the previous topic
+      const q = un.corrections.length ? `${p.text} ${un.normalized}` : p.text;
       let g = groundedAnswer(content, q, detectLang(p.text));
-      if (!g.found && q !== p.text) g = groundedAnswer(content, p.text);
+      const withPrev = withTopic(q, p.ctx?.topic);
+      if (!g.found && withPrev !== q) g = groundedAnswer(content, withPrev, detectLang(p.text));
       if (g.found || fb.intent === 'unknown' || detectLang(p.text) !== 'en') fb = { intent: g.found ? 'kb' : 'unknown', text: g.found ? `${g.text}\n\n${g.footer}` : g.text, links: g.sources.map((s) => ({ label: s.title, href: s.url })), offerHandoff: !g.found } as typeof fb;
     }
     await st.addMessage({ conversationId: conv.id, author: 'bot', staffId: null, text: fb.text, waMessageId: null });
@@ -160,7 +163,7 @@ export async function assistantTurn(p: { c?: string; t?: string; text: string; a
       cacheReadTokens: null,
       question: fb.intent === 'unknown' ? p.text.replace(/\+?\d[\d\s-]{4,}\d/g, '•••').slice(0, 300) : null,
     });
-    const pc = publicContext(content, withTopic(un.normalized || p.text, p.ctx?.topic), un.lang);
+    const pc = publicContext(content, un.normalized || p.text, p.ctx?.topic, un.lang);
     return { ...base, reply: fb.text, links: fb.links ?? [], fallback: true, needsConsent: false, live: false, handoffForm: fb.intent === 'handoff' ? { reason: 'Asked for a counsellor' } : null, ...pc };
   }
 }

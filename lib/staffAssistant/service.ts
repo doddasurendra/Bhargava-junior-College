@@ -16,7 +16,10 @@ import { weakChapters } from './insights';
 import { search, type Doc } from './retrieve';
 import { studentResults } from '../school/academics';
 import { duesForStudent, duesList } from '../school/accounts';
-import { allBatches, batchOf, roomOf, studentsById, visibleStudentIds } from '../school/common';
+import { allBatches, batchOf, myBatchIds, roomOf, studentsById, visibleStudentIds } from '../school/common';
+import { timetable } from '../records/collections';
+import { myLeave } from '../school/staffAttendance';
+import { addDays, formatDate, weekday } from '../dates';
 import { studentFile, studentSignals } from '../school/mentoring';
 import { sportsProfile } from '../studentLife/sports';
 import { attendedBy } from '../studentLife/sessions';
@@ -134,6 +137,26 @@ export async function studentProfile(user: Staff, s: StudentRow) {
 
 async function answer(user: Staff, intent: Intent): Promise<{ result: Answer; studentIds: string[] }> {
   switch (intent.kind) {
+    case 'clarify':
+      return { result: { kind: 'none', text: 'Do you mean students’ attendance (try “students below 75% attendance” or “students below 75% attendance in JEE-1A”) or your own staff attendance (My attendance page)?' }, studentIds: [] };
+    case 'mine': {
+      // only the signed-in staff member's own records
+      if (intent.what === 'leave') {
+        const list = (await myLeave(user)).slice(0, 8);
+        return { result: list.length ? { kind: 'record', text: `Your leave requests (${list.length})`, lines: list.map((l): [string, string] => [`${formatDate(l.from)} → ${formatDate(l.to)}`, `${l.status}${l.reason ? ` · ${l.reason}` : ''}`]), href: '/crm/leave' } : { kind: 'none', text: 'You have no leave requests on record.' }, studentIds: [] };
+      }
+      const ids = await myBatchIds(user);
+      const batches = (await allBatches()).filter((b) => ids.has(b.id));
+      if (intent.what === 'classes') {
+        return { result: batches.length ? { kind: 'record', text: `Your classes (${batches.length})`, lines: batches.map((b): [string, string] => [b.data.name, `${b.data.studentIds.length} students${b.data.classTeacherId === user.id ? ' · you are class teacher' : ''}`]), href: '/crm/academics' } : { kind: 'none', text: 'No classes are assigned to you in the timetable yet.' }, studentIds: [] };
+      }
+      const date = intent.day === 'tomorrow' ? addDays(todayIST(), 1) : todayIST();
+      const wd = weekday(date);
+      const names = new Map(batches.map((b) => [b.id, b.data.name]));
+      const periods = (await timetable.list(getRecordStore(), { k2: user.id })).map((p) => p.data).filter((p) => p.day === wd).sort((a, b) => a.start.localeCompare(b.start));
+      const label = formatDate(date, { weekday: 'long', day: 'numeric', month: 'short' });
+      return { result: periods.length ? { kind: 'record', text: `Your timetable · ${label}`, lines: periods.map((p): [string, string] => [`${p.start}–${p.end}`, `${p.subject} · ${names.get(p.batchId) ?? 'batch'}${p.room ? ` · ${p.room}` : ''}`]), href: '/crm/academics' } : { kind: 'none', text: wd === 0 ? `${label} is a Sunday: no classes.` : `You have no periods on ${label}.` }, studentIds: [] };
+    }
     case 'leads': {
       if (!can(user, 'lead.call') && !can(user, 'lead.viewAll')) return { result: { kind: 'none', text: 'Your role can’t view leads.' }, studentIds: [] };
       const today = todayIST();

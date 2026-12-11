@@ -13,6 +13,8 @@ import { mustChangePassword } from '@/lib/app/studentAccount';
 import { logoutAction, switchProfileAction } from '../actions';
 import { AppNav } from './AppNav';
 import { LiveRefresh } from '@/components/LiveRefresh';
+import { ChatWidget } from '@/components/ChatWidget';
+import { getContent } from '@/lib/cms';
 
 export const metadata: Metadata = { title: { default: 'Student & Parent app', template: '%s · Bhargava' }, robots: { index: false } };
 export const dynamic = 'force-dynamic';
@@ -28,6 +30,7 @@ export default async function AppShell({ children }: { children: ReactNode }) {
   // server-side gate: a pending sign-up never renders batch-specific or private pages
   const blocked = pending && !pendingAllowed(headers().get('x-bjc-path'));
   const lang = getLang();
+  const { fees, bsat, hostel } = await getContent();
   return (
     <div className="mx-auto min-h-screen max-w-md bg-bg pb-20">
       <header className="sticky top-0 z-30 border-b border-line bg-surface/95 px-4 py-3 backdrop-blur print:hidden">
@@ -73,6 +76,8 @@ export default async function AppShell({ children }: { children: ReactNode }) {
       ) : children}</main>
       <LiveRefresh seconds={30} />
       <AppNav kind={pending ? 'pending' : p?.kind ?? null} />
+      {/* the assistant answers from this signed-in profile's own records (attendance, homework, marks…) */}
+      <ChatWidget facts={{ fees, bsat, hostel }} />
     </div>
   );
 }

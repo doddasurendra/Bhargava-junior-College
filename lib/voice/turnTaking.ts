@@ -36,12 +36,26 @@ export function rejectReason(c: Captured): null | 'empty' | 'filler' | 'short' |
   return null;
 }
 
-/** "Didn't catch that", said once in the visitor's language (an English line in a Telugu voice sounds garbled). */
+/** Unclear speech: never guess an answer; ask once, in the visitor's language (an English line in a Telugu voice sounds garbled). */
 export const DIDNT_CATCH: Record<TurnLang, string> = {
-  en: "Sorry, I didn't catch that. Tap 'Ask a question' and try again.",
-  te: "క్షమించండి, నాకు సరిగ్గా వినిపించలేదు. 'ప్రశ్న అడగండి' నొక్కి మళ్ళీ ప్రయత్నించండి.",
-  hi: "माफ़ कीजिए, मैं ठीक से सुन नहीं पाई। 'सवाल पूछें' दबाकर फिर से कोशिश करें।",
+  en: "Sorry, I couldn't understand that clearly. Could you repeat?",
+  te: 'క్షమించండి, మీరు చెప్పింది సరిగ్గా అర్థం కాలేదు. మరొకసారి చెప్పగలరా?',
+  hi: 'माफ़ कीजिए, मैं ठीक से समझ नहीं पाई। क्या आप दोबारा बता सकते हैं?',
 };
+
+/**
+ * Recogniser confidence below this (but above the "unsure" cut-off) is shown as an editable transcript for the
+ * person to confirm or correct before anything is sent. 0 (not reported) never triggers it.
+ */
+export const REVIEW_BELOW = 0.65;
+export const needsReview = (confidence: number) => confidence > 0 && confidence < REVIEW_BELOW;
+
+/** Speech-recognition stutter: "my my son son attendance" → "my son attendance" (any script). */
+export function dedupeWords(text: string): string {
+  const out: string[] = [];
+  for (const w of text.split(/\s+/).filter(Boolean)) if (out[out.length - 1]?.toLowerCase() !== w.toLowerCase()) out.push(w);
+  return out.join(' ');
+}
 
 /**
  * Drops trailing invitation sentences ("Is there anything else…?", "How else can I help?") so a spoken answer

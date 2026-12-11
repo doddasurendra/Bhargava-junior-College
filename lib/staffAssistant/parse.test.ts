@@ -14,4 +14,11 @@ describe('staff assistant question parser', () => {
     expect(parseQuery('warm leads')).toEqual({ kind: 'leads', category: 'warm', notCalledToday: false });
     expect(parseQuery('Rahul Kumar')).toEqual({ kind: 'lookup', q: 'Rahul Kumar' });
   });
+  it('the staff member’s own classes, timetable and leave; ambiguous attendance asks', () => {
+    expect(parseQuery('Show my assigned classes')).toEqual({ kind: 'mine', what: 'classes', day: 'today' });
+    expect(parseQuery("Show today's timetable")).toEqual({ kind: 'mine', what: 'timetable', day: 'today' });
+    expect(parseQuery('my timetable tomorrow')).toEqual({ kind: 'mine', what: 'timetable', day: 'tomorrow' });
+    expect(parseQuery('Show my leave status')).toEqual({ kind: 'mine', what: 'leave', day: 'today' });
+    expect(parseQuery('What is the attendance?')).toEqual({ kind: 'clarify', about: 'attendance' });
+  });
 });

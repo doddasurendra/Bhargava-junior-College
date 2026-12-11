@@ -50,6 +50,7 @@ const enrolledOf = (u: AppUser) => u.profiles.filter((p): p is Enrolled => (p.ki
 const first = (name: string) => name.split(' ')[0];
 const L = (lang: Lang, en: string, te: string, hi?: string) => (lang === 'te' ? te : lang === 'hi' ? hi ?? en : en);
 const day = (d: string) => formatDate(d, { weekday: 'short', day: 'numeric', month: 'short' });
+const TE_LABEL: Record<string, string> = { today: 'ఈ రోజు', yesterday: 'నిన్న', tomorrow: 'రేపు', 'the last 7 days': 'గత 7 రోజులు', 'the last 30 days': 'గత 30 రోజులు', 'the day before yesterday': 'మొన్న' };
 
 const SIGN_IN = (lang: Lang): PersonalReply => ({
   reply: L(
@@ -176,7 +177,8 @@ export async function personalAnswer(un: Understanding, viewer: Viewer, ctx: Con
 
   const b = await batchOf(p.studentId);
   const header = L(lang, `Showing ${whose} ${LABEL[intent][0]}`, `${parent ? `${first(p.name)} ` : ''}${LABEL[intent][1]} వివరాలు`);
-  const range = resolveDate(un.date, today);
+  const r0 = resolveDate(un.date, today);
+  const range = r0 && lang === 'te' ? { ...r0, label: TE_LABEL[r0.label] ?? r0.label } : r0;
   let lines: string[] = [];
   let links: { label: string; href: string }[] = [];
   let count = 0;
@@ -218,7 +220,7 @@ export async function personalAnswer(un: Understanding, viewer: Viewer, ctx: Con
         const s = attendanceSummary(marked, p.studentId);
         if (!s.days) lines.push(L(lang, `No attendance is recorded for ${who} in ${range?.label ?? 'the last 30 days'}.`, `${range?.label ?? 'గత 30 రోజుల్లో'} హాజరు నమోదు కాలేదు.`));
         else {
-          lines.push(L(lang, `${range?.label ?? 'Last 30 days'}: ${s.pct ?? '–'}% (present ${s.present}, late ${s.late}, absent ${s.absent}, leave ${s.leave}, of ${s.days} marked days).`, `${range?.label ?? 'గత 30 రోజులు'}: ${s.pct ?? '–'}% (హాజరు ${s.present}, ఆలస్యం ${s.late}, గైర్హాజరు ${s.absent}, సెలవు ${s.leave}; మొత్తం ${s.days} రోజులు).`));
+          lines.push(L(lang, `${range ? 'Overall' : 'Last 30 days'}: ${s.pct ?? '–'}% (present ${s.present}, late ${s.late}, absent ${s.absent}, leave ${s.leave}, of ${s.days} marked days).`, `${range ? 'మొత్తం' : 'గత 30 రోజులు'}: ${s.pct ?? '–'}% (హాజరు ${s.present}, ఆలస్యం ${s.late}, గైర్హాజరు ${s.absent}, సెలవు ${s.leave}; మొత్తం ${s.days} రోజులు).`));
           if (s.absentDates.length) lines.push(L(lang, `Absent on: ${s.absentDates.slice(-5).map(day).join(', ')}.`, `గైర్హాజరు తేదీలు: ${s.absentDates.slice(-5).map(day).join(', ')}.`));
         }
       }
@@ -325,7 +327,7 @@ export async function personalAnswer(un: Understanding, viewer: Viewer, ctx: Con
 
   await audit(u, p, un, count);
   const corrected = un.corrections.length ? L(lang, ` (I read “${un.raw.trim()}” as “${un.normalized}”)`, ` (“${un.raw.trim()}” ని “${un.normalized}” గా అర్థం చేసుకున్నాను)`) : '';
-  const when = range && intent !== 'fees' && intent !== 'notices' && intent !== 'teacher_contact' ? L(lang, ` for ${range.label}`, ` (${range.label})`) : '';
+  const when = range && ['attendance', 'absence_reason', 'timetable'].includes(intent) ? L(lang, ` for ${range.label}`, ` (${range.label})`) : '';
   return { reply: `${header}${when}${corrected}:\n${lines.join('\n')}`, links, suggestions: nextSteps(intent, lang, parent), ctx: nextCtx, private: true };
 }
 
