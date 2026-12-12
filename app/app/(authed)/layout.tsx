@@ -33,19 +33,19 @@ export default async function AppShell({ children }: { children: ReactNode }) {
   const { fees, bsat, hostel } = await getContent();
   return (
     <div className="mx-auto min-h-screen max-w-md bg-bg pb-40">
-      <header className="sticky top-0 z-30 border-b border-line bg-surface/95 px-4 py-3 backdrop-blur print:hidden">
+      <header className="sticky top-0 z-30 border-b border-line bg-surface/95 px-4 py-3 shadow-[0_1px_8px_rgba(21,28,54,0.04)] backdrop-blur print:hidden">
         <div className="flex items-center gap-3">
           <Link href="/app" aria-label="Home">
             <Crest size={36} />
           </Link>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-heading">{p ? p.name : college.name}</p>
-            <p className="truncate text-[11px] text-muted">
+            <p className="truncate font-display text-[15px] font-bold text-heading">{p ? p.name : college.name}</p>
+            <p className="mt-0.5 truncate text-[11px] font-medium text-maroon dark:text-gold-300">
               {p?.kind === 'parent' ? `Parent view · ${p.collegeId}` : p?.kind === 'student' ? (pending ? 'Student · verification pending' : `Student · ${p.collegeId}`) : p?.kind === 'applicant' ? 'Admission in progress' : p?.kind === 'alumni' ? 'Alumni' : 'No linked student'}
             </p>
           </div>
           <form action={logoutAction}>
-            <button className="text-xs text-muted underline">Sign out</button>
+            <button className="rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold text-ink hover:border-maroon/40 hover:text-maroon">Sign out</button>
           </form>
         </div>
         {u.profiles.length > 1 && (

@@ -36,8 +36,8 @@ export function AppNav({ kind }: { kind: Kind }) {
           const active = i.href === '/app' ? path === '/app' : path.startsWith(i.href);
           return (
             <li key={i.href} className="flex-1">
-              <Link href={i.href} aria-current={active ? 'page' : undefined} className={`flex flex-col items-center gap-0.5 py-2 text-[10.5px] font-medium leading-tight ${active ? 'text-maroon dark:text-gold' : 'text-ink/70'}`}>
-                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <Link href={i.href} aria-current={active ? 'page' : undefined} className={`flex flex-col items-center gap-0.5 py-2 text-[10.5px] font-medium leading-tight ${active ? 'font-semibold text-maroon dark:text-gold' : 'text-ink/70'}`}>
+                <svg viewBox="0 0 24 24" className={`h-7 w-11 rounded-full px-3 py-1 transition ${active ? 'bg-maroon/10 dark:bg-gold/15' : ''}`} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                   <path d={ICON[i.icon]} />
                 </svg>
                 {i.label}
