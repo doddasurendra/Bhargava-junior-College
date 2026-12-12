@@ -48,10 +48,14 @@ async function once(model: string, text: string, signal?: AbortSignal) {
     }),
     signal,
   });
-  const j = (await r.json().catch(() => null)) as { error?: { message?: string }; candidates?: { content?: { parts?: { inlineData?: { data?: string; mimeType?: string } }[] } }[] } | null;
+  const j = (await r.json().catch(() => null)) as { error?: { message?: string }; promptFeedback?: { blockReason?: string }; candidates?: { finishReason?: string; content?: { parts?: { text?: string; inlineData?: { data?: string; mimeType?: string } }[] } }[] } | null;
   if (!r.ok) throw Object.assign(new Error(`Gemini TTS ${r.status} ${String(j?.error?.message ?? '').slice(0, 160)}`), { status: r.status });
   const part = j?.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)?.inlineData;
-  if (!part?.data) throw Object.assign(new Error('Gemini TTS: no audio'), { status: 200 });
+  if (!part?.data) {
+    const c = j?.candidates?.[0];
+    const why = `finish=${c?.finishReason ?? '-'} block=${j?.promptFeedback?.blockReason ?? '-'} parts=${(c?.content?.parts ?? []).map((p) => (p.text ? 'text' : p.inlineData ? 'data' : '?')).join(',') || 'none'}`;
+    throw Object.assign(new Error(`Gemini TTS: no audio (${why})`), { status: 204 });
+  }
   const rate = Number(/rate=(\d+)/.exec(part.mimeType ?? '')?.[1] ?? 24_000);
   return pcmToWav(new Uint8Array(Buffer.from(part.data, 'base64')), rate);
 }
@@ -61,7 +65,9 @@ export async function geminiTts(text: string, signal?: AbortSignal): Promise<Uin
   const tried = new Set<string>();
   const candidates = async () => [...new Set([working, process.env.GEMINI_TTS_MODEL, 'gemini-2.5-flash-preview-tts', ...(await ttsModelsFromApi())].filter((m): m is string => !!m))];
   let last: unknown = new Error('Gemini TTS: no model');
-  for (const model of await candidates()) {
+  const list = await candidates();
+  console.log('[voice] gemini tts models', list.join(','));
+  for (const model of list) {
     if (tried.has(model)) continue;
     tried.add(model);
     try {
@@ -72,7 +78,7 @@ export async function geminiTts(text: string, signal?: AbortSignal): Promise<Uin
       last = e;
       const status = (e as { status?: number }).status;
       console.error('[voice] gemini tts failed', model, (e as Error).message);
-      if (status !== 404 && status !== 400 && status !== 500 && status !== 503) break; // quota / key: stop
+      if (![204, 400, 404, 500, 503].includes(status ?? 0)) break; // quota / key: stop
     }
   }
   throw last;
