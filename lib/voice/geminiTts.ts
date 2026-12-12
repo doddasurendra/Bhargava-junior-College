@@ -63,7 +63,9 @@ async function once(model: string, text: string, signal?: AbortSignal) {
 /** Speech for `text` as WAV bytes. Throws when no model works, so the caller can fall back. */
 export async function geminiTts(text: string, signal?: AbortSignal): Promise<Uint8Array> {
   const tried = new Set<string>();
-  const candidates = async () => [...new Set([working, process.env.GEMINI_TTS_MODEL, 'gemini-2.5-flash-preview-tts', ...(await ttsModelsFromApi())].filter((m): m is string => !!m))];
+  // newest first (higher version number), flash before pro (cheaper, separate quota); the old 2.5 preview last
+  const ver = (m: string) => Number(/gemini-(\d+(?:\.\d+)?)/.exec(m)?.[1] ?? 0) - (/pro/.test(m) ? 0.01 : 0) - (/lite/.test(m) ? 0.001 : 0);
+  const candidates = async () => [...new Set([working, process.env.GEMINI_TTS_MODEL, ...(await ttsModelsFromApi()).sort((a, b) => ver(b) - ver(a)), 'gemini-2.5-flash-preview-tts'].filter((m): m is string => !!m))];
   let last: unknown = new Error('Gemini TTS: no model');
   const list = await candidates();
   console.log('[voice] gemini tts models', list.join(','));
@@ -78,7 +80,7 @@ export async function geminiTts(text: string, signal?: AbortSignal): Promise<Uin
       last = e;
       const status = (e as { status?: number }).status;
       console.error('[voice] gemini tts failed', model, (e as Error).message);
-      if (![204, 400, 404, 500, 503].includes(status ?? 0)) break; // quota / key: stop
+      if (![204, 400, 404, 429, 500, 503].includes(status ?? 0)) break; // 429: quota is per model, try the next // quota / key: stop
     }
   }
   throw last;
