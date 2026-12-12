@@ -27,7 +27,8 @@ The look and layout changed. No backend, database, route, permission or sign-in 
 - **Desktop:** two dropdowns, plus four direct links.
   - Admissions: Programs, Fees, Scholarship, Campus visit, Track admission.
   - Student life: Hostel, Parents, Resources.
-  - Direct links: Results, Summary, About, Contact.
+  - Direct links: Results, About, Contact.
+- **Summary removed** from the public menu (desktop and phone) at the college's request. The Summary dashboard is unchanged; staff open it from the staff portal sidebar.
 - **How the dropdowns work:** they open on hover, click or keyboard and close with Escape. Their links stay in the page when closed, for search engines.
 - **Unchanged:** the phone menu still lists every page, and the Platform bar is unchanged.
 

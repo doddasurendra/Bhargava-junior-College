@@ -23,7 +23,7 @@ test('public navigation: each item opens its own page', async ({ page }) => {
   }
   // header links point to these pages
   await page.goto('/');
-  for (const href of ['/results', '/crm/summary', '/programs', '/fees', '/scholarship', '/hostel', '/visit', '/parents', '/resources']) await expect(page.locator(`header a[href="${href}"]`).first()).toHaveCount(1);
+  for (const href of ['/results', '/programs', '/fees', '/scholarship', '/hostel', '/visit', '/parents', '/resources']) await expect(page.locator(`header a[href="${href}"]`).first()).toHaveCount(1);
   for (const href of ['/crm/login', '/open-book', '/knowledge-base']) await expect(page.locator(`nav[aria-label="Platform"] a[href="${href}"]`).first()).toHaveCount(1);
 });
 
@@ -38,8 +38,8 @@ test('Staff CRM opens the staff login; Summary asks to sign in and then opens th
   await expect(p.getByRole('link', { name: /Request an account/ })).toBeVisible();
   await p.screenshot({ path: path.join(SHOTS, 'task1-staff-crm-login.png'), fullPage: true });
 
-  await p.goto('/');
-  await p.locator('header a[href="/crm/summary"]').first().click();
+  // Summary is no longer in the public menu (Dec 2026); the link still asks to sign in first
+  await p.goto('/crm/summary');
   await expect(p).toHaveURL(/\/crm\/login\?next=%2Fcrm%2Fsummary/);
   await expect(p.getByText(/Sign in to open the Summary dashboard/)).toBeVisible();
   const m = staffFor('management');

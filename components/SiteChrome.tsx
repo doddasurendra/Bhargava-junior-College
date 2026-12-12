@@ -11,8 +11,6 @@ import type { Content } from '@/lib/cms/blocks';
 function navItems(t: ReturnType<typeof getDict>) {
   return [
     { href: '/results', label: t.nav.results },
-    // Staff summary dashboard; anyone not signed in is taken to the staff login first.
-    { href: '/crm/summary', label: t.nav.summary },
     { href: '/programs', label: t.nav.programs },
     { href: '/fees', label: t.nav.fees },
     { href: '/scholarship', label: t.nav.scholarship },
@@ -26,7 +24,7 @@ function navItems(t: ReturnType<typeof getDict>) {
 }
 
 type MenuEntry = { href: string; label: string } | { label: string; children: { href: string; label: string }[] };
-/** Desktop menu: Admissions and Student life as dropdowns; every page from navItems appears exactly once. */
+/** Desktop menu: Admissions and Student life as dropdowns; every page from navItems appears exactly once. (Summary removed from the public menu at the college's request, Dec 2026; staff open it from the staff portal.) */
 function mainMenu(items: { href: string; label: string }[], t: ReturnType<typeof getDict>): MenuEntry[] {
   const by = (h: string) => items.find((i) => i.href === h)!;
   const pick = (hs: string[]) => hs.map(by);
@@ -34,7 +32,6 @@ function mainMenu(items: { href: string; label: string }[], t: ReturnType<typeof
     { label: t.navGroups.admissions, children: [...pick(['/programs', '/fees', '/scholarship', '/visit']), { href: '/track', label: t.track }] },
     { label: t.navGroups.life, children: pick(['/hostel', '/parents', '/resources']) },
     by('/results'),
-    by('/crm/summary'),
     by('/about'),
     by('/contact'),
   ];
@@ -76,7 +73,7 @@ export function Header() {
               <span className="block truncate text-[11px] uppercase tracking-[0.16em] text-muted xl:hidden 2xl:block">Hyderabad · College Code {college.collegeCode}</span>
             </span>
           </Link>
-          {/* same 11 pages as before (the phone menu still lists them all); two groups open as dropdowns */}
+          {/* the public pages (the phone menu lists them all); two groups open as dropdowns */}
           <nav aria-label="Main" className="hidden items-center xl:flex">
             {mainMenu(items, t).map((m) =>
               'children' in m ? (
