@@ -1,4 +1,5 @@
 'use client';
+import { deviceVoiceFor, langOfText, loadVoices, LOCALE } from '@/lib/voice/deviceVoice';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -294,22 +295,25 @@ export function ChatWidget({ facts }: { facts: BotFacts }) {
     }
   }
 
-  /** Reads an answer aloud (server neural voice when configured, else this device's voice). */
+  /** Reads an answer aloud (server voice when configured or when this device has no voice for the language, else this device's voice). */
   async function speakText(text: string) {
     if (!text) return;
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-    const lang = /[\u0C00-\u0C7F]/.test(text) ? 'te' : /[\u0900-\u097F]/.test(text) ? 'hi' : 'en';
+    const lang = langOfText(text);
     const clean = text.replace(/https?:\/\/\S+/g, '').replace(/[•*_#]/g, '').replace(/₹\s?/g, 'rupees ');
+    const voice = deviceVoiceFor(lang, await loadVoices());
     try {
-      const res = await fetch('/api/voice/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: clean.slice(0, 1500), lang }) });
+      const res = await fetch('/api/voice/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: clean.slice(0, 1500), lang, fallback: !voice }) });
       if (res.status === 200) return void new Audio(URL.createObjectURL(await res.blob())).play().catch(() => undefined);
     } catch {
       /* fall back to the browser voice */
     }
-    if (!('speechSynthesis' in window)) return;
+    if (!voice || !('speechSynthesis' in window)) return;
     const u = new SpeechSynthesisUtterance(clean);
-    u.lang = lang === 'te' ? 'te-IN' : lang === 'hi' ? 'hi-IN' : 'en-IN';
+    u.voice = voice;
+    u.lang = voice.lang || LOCALE[lang];
     u.rate = 0.97;
+    window.speechSynthesis.resume();
     window.speechSynthesis.speak(u);
   }
 

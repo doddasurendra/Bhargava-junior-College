@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { college } from '@/content/college';
+import { deviceVoiceFor, langOfText, loadVoices } from '@/lib/voice/deviceVoice';
 import { dedupeWords, DIDNT_CATCH, ECHO_GUARD_MS, HANDS_FREE_IDLE_MS, MAX_QUESTION_MS, needsReview, NO_SPEECH_MS, rejectReason, SILENCE_END_MS } from '@/lib/voice/turnTaking';
 
 /**
@@ -45,17 +46,8 @@ const T: Record<Lang, { move: string; moveLabel: string; drag: string; min: stri
   hi: { move: 'खिसकाएँ', moveLabel: 'वॉइस असिस्टेंट को खिसकाएँ', drag: 'खिसकाने के लिए खींचें', min: 'छोटा करें', expand: 'बड़ा करें', reset: 'स्थिति रीसेट हुई', resetBtn: 'स्थिति रीसेट करें', close: 'वॉइस असिस्टेंट बंद करें', moved: 'वॉइस असिस्टेंट खिसकाया गया', pill: 'वॉइस असिस्टेंट', pillClose: 'वॉइस बंद करें', pillHint: 'खिसकाने के लिए ऊपर या नीचे खींचें' },
 };
 const SESSION_KEY = 'bjc_voice';
-const FEMALE = /female|woman|neerja|heera|swara|shruti|kalpana|lekha|veena|zira|samantha|aditi|raveena|priya|google.*(हिन्दी|తెలుగు|india)/i;
-const MALE = /\bmale\b|ravi|hemant|prabhat|madhur|mohan|david|mark|rishi|guy|george/i;
 
 type Rec = { lang: string; continuous: boolean; interimResults: boolean; onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string; confidence: number } }> }) => void) | null; onerror: ((e: { error: string }) => void) | null; onend: (() => void) | null; start: () => void; stop: () => void; abort: () => void };
-
-function pickFemaleVoice(lang: Lang): SpeechSynthesisVoice | null {
-  const all = typeof window !== 'undefined' && 'speechSynthesis' in window ? window.speechSynthesis.getVoices() : [];
-  const forLang = all.filter((v) => v.lang.replace('_', '-').toLowerCase().startsWith(lang === 'en' ? 'en-in' : LOCALE[lang].toLowerCase()));
-  const pool = forLang.length ? forLang : all.filter((v) => v.lang.toLowerCase().startsWith(lang));
-  return pool.find((v) => FEMALE.test(v.name) && !MALE.test(v.name)) ?? pool.find((v) => !MALE.test(v.name)) ?? pool[0] ?? null;
-}
 
 export function VoiceAgent({ embedded = false }: { embedded?: boolean }) {
   const pathname = usePathname();
@@ -67,7 +59,7 @@ export function VoiceAgent({ embedded = false }: { embedded?: boolean }) {
   const [heard, setHeard] = useState('');
   const [answer, setAnswer] = useState('');
   const [sources, setSources] = useState<{ label: string; href: string }[]>([]);
-  const [voiceKind, setVoiceKind] = useState<'azure' | 'browser' | null>(null);
+  const [voiceKind, setVoiceKind] = useState<'server' | 'browser' | 'none' | null>(null);
   const [supported, setSupported] = useState(true);
   const [latency, setLatency] = useState<number | null>(null);
   const [draft, setDraft] = useState('');
@@ -168,18 +160,23 @@ export function VoiceAgent({ embedded = false }: { embedded?: boolean }) {
    * Speak one answer. The microphone is already off (it is never on while the assistant speaks); when the voice
    * ends the turn is over: status Answered, mic stays off. Only hands-free mode listens again, after ECHO_GUARD_MS.
    */
-  async function speak(text: string, l: Lang, myTurn: number) {
+  async function speak(text: string, chosen: Lang, myTurn: number) {
+    const l: Lang = text ? langOfText(text) : chosen; // speak in the script the text is written in
     abortListening(); // belt and braces: never listen while speaking
     stopAudio();
     if (text) spoken.current = { text, lang: l };
     if (mutedRef.current || !text) return afterAnswer(myTurn);
     setStatus('SPEAKING');
     const done = () => afterAnswer(myTurn);
+    // the device may have no voice for this language (most Windows PCs have no Telugu voice): then ask the server
+    const voice = deviceVoiceFor(l, await loadVoices());
+    if (turn.current !== myTurn) return;
+    setVoiceKind(null);
     try {
-      const res = await fetch('/api/voice/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, lang: l }) });
+      const res = await fetch('/api/voice/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, lang: l, fallback: !voice }) });
       if (turn.current !== myTurn) return;
       if (res.status === 200) {
-        setVoiceKind('azure');
+        setVoiceKind('server');
         const url = URL.createObjectURL(await res.blob());
         if (turn.current !== myTurn) return URL.revokeObjectURL(url);
         const a = new Audio(url);
@@ -190,19 +187,22 @@ export function VoiceAgent({ embedded = false }: { embedded?: boolean }) {
         return;
       }
     } catch {
-      /* fall through to the browser voice */
+      /* fall through to the device voice */
     }
     if (turn.current !== myTurn) return;
+    if (!voice || !('speechSynthesis' in window)) {
+      setVoiceKind('none');
+      return done();
+    }
     setVoiceKind('browser');
-    if (!('speechSynthesis' in window)) return done();
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = LOCALE[l];
-    const v = pickFemaleVoice(l);
-    if (v) u.voice = v;
+    u.lang = voice.lang || LOCALE[l];
+    u.voice = voice;
     u.rate = 0.97;
     u.pitch = 1.08;
     u.onend = done;
     u.onerror = done;
+    window.speechSynthesis.resume(); // Chrome can be left paused, which silences every later answer
     window.speechSynthesis.speak(u);
   }
 
@@ -252,7 +252,7 @@ export function VoiceAgent({ embedded = false }: { embedded?: boolean }) {
       if (data.ctx) ctxRef.current = data.ctx;
       // speak in the language the answer is written in (Tenglish questions get Telugu answers)
       const said = (data.caption ?? data.speech) as string;
-      const replyLang: Lang = /[\u0C00-\u0C7F]/.test(said) ? 'te' : /[\u0900-\u097F]/.test(said) ? 'hi' : langRef.current;
+      const replyLang: Lang = langOfText(said);
       await speak(data.speech, replyLang, myTurn);
     } catch (e) {
       if ((e as Error).name === 'AbortError') return;
@@ -760,7 +760,7 @@ export function VoiceAgent({ embedded = false }: { embedded?: boolean }) {
         </form>
         <p className="text-[10px] leading-4 text-muted">
           AI assistant, not a person. Answers come only from verified college information; it never promises seats or ranks.
-          {voiceKind === 'browser' && ' Using this device’s voice.'}{latency !== null && ` Answered in ${(latency / 1000).toFixed(1)} s.`}
+          {voiceKind === 'browser' && ' Using this device’s voice.'}{voiceKind === 'none' && <strong className="text-maroon dark:text-gold"> This device has no voice for this language, so the answer is shown as text only.</strong>}{latency !== null && ` Answered in ${(latency / 1000).toFixed(1)} s.`}
         </p>
       </div>
       <div className={`${!embedded && minimized ? 'hidden' : 'block'} shrink-0 border-t border-line bg-surface px-4 py-3`} data-testid="voice-footer">
