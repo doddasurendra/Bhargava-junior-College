@@ -22,9 +22,14 @@ The look and layout changed. No backend, database, route, permission or sign-in 
 - The main menu marks the current page with an underline.
 - Brand colours (navy, maroon, gold) are unchanged.
 
-## Deliberately not changed
+## Public main menu (added after first release)
 
-- **Public header:** the platform links and main menu stay as visible links rather than dropdowns, so no link is hidden behind a click. The header already has the reference's layout: a thin dark top bar over a white menu bar.
+- **Desktop:** two dropdowns, plus four direct links.
+  - Admissions: Programs, Fees, Scholarship, Campus visit, Track admission.
+  - Student life: Hostel, Parents, Resources.
+  - Direct links: Results, Summary, About, Contact.
+- **How the dropdowns work:** they open on hover, click or keyboard and close with Escape. Their links stay in the page when closed, for search engines.
+- **Unchanged:** the phone menu still lists every page, and the Platform bar is unchanged.
 
 ## Would need a backend change (not built)
 

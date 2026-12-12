@@ -121,3 +121,53 @@ export function NavLink({ href, children }: { href: string; children: React.Reac
     </Link>
   );
 }
+
+/** A main-menu group that opens on hover, click or keyboard; its links stay in the page (hidden) when closed. */
+export function NavDropdown({ label, items }: { label: string; items: { href: string; label: string }[] }) {
+  const [open, setOpen] = useState(false);
+  const pathname = usePathname();
+  const ref = useRef<HTMLDivElement>(null);
+  const active = items.some((i) => pathname === i.href || pathname.startsWith(`${i.href}/`));
+  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    const onDown = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onDown);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onDown);
+    };
+  }, [open]);
+  return (
+    <div ref={ref} className="relative" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)} onBlur={(e) => !ref.current?.contains(e.relatedTarget as Node) && setOpen(false)}>
+      <button
+        type="button"
+        aria-expanded={open}
+        // a mouse already opened it on hover, so a click keeps it open; keyboard (detail 0) and touch toggle
+        onClick={(e) => setOpen((v) => (e.detail > 0 && window.matchMedia('(hover: hover)').matches ? true : !v))}
+        className={`relative flex items-center gap-1 whitespace-nowrap px-2 py-2 text-sm font-semibold transition after:absolute after:inset-x-2 after:-bottom-0.5 after:h-0.5 after:rounded-full 2xl:px-2.5 ${active ? 'text-maroon after:bg-maroon dark:text-gold dark:after:bg-gold' : 'text-navy/80 hover:text-maroon dark:text-white/80 dark:hover:text-gold'}`}
+      >
+        {label}
+        <svg viewBox="0 0 24 24" className={`h-3.5 w-3.5 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>
+          <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      <div className={`absolute left-0 top-full z-50 pt-2 ${open ? '' : 'hidden'}`}>
+        <ul className="min-w-[13rem] rounded-xl border border-line bg-surface p-1.5 shadow-lg">
+          {items.map((i) => {
+            const on = pathname === i.href || pathname.startsWith(`${i.href}/`);
+            return (
+              <li key={i.href}>
+                <Link href={i.href} aria-current={on ? 'page' : undefined} className={`block rounded-lg px-3 py-2 text-sm font-medium transition ${on ? 'bg-maroon/10 text-maroon dark:bg-gold/15 dark:text-gold' : 'text-ink hover:bg-bg hover:text-maroon dark:hover:text-gold'}`}>
+                  {i.label}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </div>
+  );
+}

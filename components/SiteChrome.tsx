@@ -3,7 +3,7 @@ import { ADDRESSES, BROCHURE_PDF, brochureText } from '@/content/brochure';
 import { college, whatsappLink } from '@/content/college';
 import { programs } from '@/content/programs';
 import { getDict, getLang } from '@/lib/i18n-server';
-import { LangSwitch, MobileMenu, NavLink, ThemeToggle } from './HeaderControls';
+import { LangSwitch, MobileMenu, NavDropdown, NavLink, ThemeToggle } from './HeaderControls';
 import { PlatformBar } from './PlatformBar';
 import { Crest } from './ui';
 import type { Content } from '@/lib/cms/blocks';
@@ -22,6 +22,21 @@ function navItems(t: ReturnType<typeof getDict>) {
     { href: '/resources', label: t.nav.resources },
     { href: '/about', label: t.nav.about },
     { href: '/contact', label: t.nav.contact },
+  ];
+}
+
+type MenuEntry = { href: string; label: string } | { label: string; children: { href: string; label: string }[] };
+/** Desktop menu: Admissions and Student life as dropdowns; every page from navItems appears exactly once. */
+function mainMenu(items: { href: string; label: string }[], t: ReturnType<typeof getDict>): MenuEntry[] {
+  const by = (h: string) => items.find((i) => i.href === h)!;
+  const pick = (hs: string[]) => hs.map(by);
+  return [
+    { label: t.navGroups.admissions, children: [...pick(['/programs', '/fees', '/scholarship', '/visit']), { href: '/track', label: t.track }] },
+    { label: t.navGroups.life, children: pick(['/hostel', '/parents', '/resources']) },
+    by('/results'),
+    by('/crm/summary'),
+    by('/about'),
+    by('/contact'),
   ];
 }
 
@@ -61,12 +76,17 @@ export function Header() {
               <span className="block truncate text-[11px] uppercase tracking-[0.16em] text-muted xl:hidden 2xl:block">Hyderabad · College Code {college.collegeCode}</span>
             </span>
           </Link>
+          {/* same 11 pages as before (the phone menu still lists them all); two groups open as dropdowns */}
           <nav aria-label="Main" className="hidden items-center xl:flex">
-            {items.map((i) => (
-              <NavLink key={i.href} href={i.href}>
-                {i.label}
-              </NavLink>
-            ))}
+            {mainMenu(items, t).map((m) =>
+              'children' in m ? (
+                <NavDropdown key={m.label} label={m.label} items={m.children} />
+              ) : (
+                <NavLink key={m.href} href={m.href}>
+                  {m.label}
+                </NavLink>
+              ),
+            )}
           </nav>
           <div className="flex items-center gap-2">
             <ThemeToggle />
