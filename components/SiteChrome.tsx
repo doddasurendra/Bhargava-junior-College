@@ -51,13 +51,13 @@ export function Header() {
           </div>
         </div>
       </div>
-      <header className="sticky top-0 z-40 border-b border-line bg-surface/90 backdrop-blur supports-[backdrop-filter]:bg-surface/80">
+      <header className="sticky top-0 z-40 border-b border-line bg-surface/95 shadow-[0_1px_8px_rgba(21,28,54,0.04)] backdrop-blur supports-[backdrop-filter]:bg-surface/90">
         <div className="container-x relative flex h-[76px] items-center justify-between gap-4 sm:h-[92px]">
           <Link href="/" className="group flex min-w-0 items-center gap-3 sm:gap-4" aria-label={`${college.name} — home`}>
             {/* larger crest, same place; 512 px source keeps it sharp; subtle hover zoom */}
             <Crest size={160} className="h-16 w-16 shrink-0 object-contain drop-shadow-sm transition-transform duration-200 ease-out group-hover:scale-[1.06] motion-reduce:transition-none motion-reduce:group-hover:scale-100 sm:h-20 sm:w-20" />
             <span className="min-w-0 leading-tight">
-              <span className="line-clamp-2 block font-display text-[17px] leading-tight text-heading sm:text-lg xl:max-w-[11rem] 2xl:max-w-none">{college.name}</span>
+              <span className="line-clamp-2 block font-display text-[16px] font-bold leading-tight text-heading sm:text-[17px] xl:max-w-[13rem] 2xl:max-w-none">{college.name}</span>
               <span className="block truncate text-[11px] uppercase tracking-[0.16em] text-muted xl:hidden 2xl:block">Hyderabad · College Code {college.collegeCode}</span>
             </span>
           </Link>

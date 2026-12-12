@@ -1,12 +1,13 @@
 import type { Metadata, Viewport } from 'next';
-import { Figtree, IBM_Plex_Mono, Marcellus } from 'next/font/google';
+import { Figtree, IBM_Plex_Mono, Montserrat } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { college } from '@/content/college';
 import { getLang } from '@/lib/i18n-server';
 import { siteUrl } from '@/lib/seo';
 import './globals.css';
 
-const display = Marcellus({ subsets: ['latin'], weight: '400', variable: '--font-display', display: 'swap' });
+// headings: a clean bold sans (redesign, Dec 2026); Telugu / Hindi still fall back to the Noto stylesheet below
+const display = Montserrat({ subsets: ['latin'], weight: ['600', '700', '800'], variable: '--font-display', display: 'swap' });
 const sans = Figtree({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
 const mono = IBM_Plex_Mono({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-mono', display: 'swap' });
 

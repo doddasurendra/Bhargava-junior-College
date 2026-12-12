@@ -63,13 +63,13 @@ export function Section({
 export function PageHero({ eyebrow, title, intro, badge, children }: { eyebrow?: string; title: ReactNode; intro?: ReactNode; badge?: boolean; children?: ReactNode }) {
   return (
     <section className="relative overflow-hidden bg-navy text-white">
-      <div aria-hidden className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(201,162,74,0.20),transparent_55%)]" />
+      <div aria-hidden className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(201,162,74,0.12),transparent_55%)]" />
       <div aria-hidden className="pointer-events-none absolute -right-20 -top-10 h-72 w-72 opacity-[0.07] sm:h-96 sm:w-96">
         <Crest size={384} className="h-full w-full" />
       </div>
       <div className="container-x relative py-12 sm:py-16">
         {eyebrow && <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold-300">{eyebrow}</p>}
-        <h1 className="mt-3 max-w-3xl font-display text-4xl leading-tight sm:text-5xl">
+        <h1 className="mt-3 max-w-3xl font-display text-4xl font-bold leading-tight sm:text-5xl">
           {title} {badge && <SampleBadge />}
         </h1>
         {intro && <p className="mt-4 max-w-2xl text-base leading-7 text-white/75">{intro}</p>}

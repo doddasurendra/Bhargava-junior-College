@@ -1,0 +1,1612 @@
+{
+ "developer": [
+  [
+   "Developer console",
+   "/crm/developer"
+  ],
+  [
+   "Summary",
+   "/crm/summary"
+  ],
+  [
+   "Dashboard",
+   "/crm/dashboard"
+  ],
+  [
+   "Chat inbox",
+   "/crm/inbox"
+  ],
+  [
+   "All leads",
+   "/crm/leads"
+  ],
+  [
+   "Campus visits",
+   "/crm/visits"
+  ],
+  [
+   "Parent counselling",
+   "/parent-counselling"
+  ],
+  [
+   "Front desk",
+   "/crm/front-desk"
+  ],
+  [
+   "Verification",
+   "/crm/verification"
+  ],
+  [
+   "Accounts",
+   "/crm/accounts"
+  ],
+  [
+   "Import leads",
+   "/crm/import"
+  ],
+  [
+   "Analytics",
+   "/crm/analytics"
+  ],
+  [
+   "Academic overview",
+   "/crm/academics/overview"
+  ],
+  [
+   "Batches & timetable",
+   "/crm/academics"
+  ],
+  [
+   "Mentoring",
+   "/crm/mentor"
+  ],
+  [
+   "Students",
+   "/crm/students"
+  ],
+  [
+   "Alumni",
+   "/crm/alumni"
+  ],
+  [
+   "Hostel",
+   "/crm/hostel"
+  ],
+  [
+   "Transport",
+   "/crm/transport"
+  ],
+  [
+   "Homework",
+   "/crm/homework"
+  ],
+  [
+   "Practice",
+   "/crm/practice"
+  ],
+  [
+   "Syllabus",
+   "/crm/syllabus"
+  ],
+  [
+   "Library",
+   "/crm/library"
+  ],
+  [
+   "Sports",
+   "/crm/sports"
+  ],
+  [
+   "Yoga & wellness",
+   "/crm/activities"
+  ],
+  [
+   "Speaker sessions",
+   "/crm/sessions"
+  ],
+  [
+   "Counsellor dashboard",
+   "/crm/wellbeing"
+  ],
+  [
+   "Open Book",
+   "/crm/openbook"
+  ],
+  [
+   "Closed-book exams",
+   "/crm/exams"
+  ],
+  [
+   "Open-book",
+   "/crm/open-book"
+  ],
+  [
+   "Notices",
+   "/crm/notices"
+  ],
+  [
+   "Events calendar",
+   "/crm/events"
+  ],
+  [
+   "Reports & exports",
+   "/crm/exports"
+  ],
+  [
+   "Leave",
+   "/crm/leave"
+  ],
+  [
+   "Staff records",
+   "/crm/staff-directory"
+  ],
+  [
+   "Staff attendance",
+   "/crm/staff-attendance"
+  ],
+  [
+   "Knowledge Hub",
+   "/crm/knowledge"
+  ],
+  [
+   "College assistant",
+   "/crm/college-assistant"
+  ],
+  [
+   "Website chat analytics",
+   "/crm/assistant"
+  ],
+  [
+   "WhatsApp setup",
+   "/crm/whatsapp"
+  ],
+  [
+   "Website content",
+   "/crm/cms"
+  ],
+  [
+   "Marketing spend",
+   "/crm/marketing"
+  ],
+  [
+   "Parent access requests",
+   "/crm/parent-requests"
+  ],
+  [
+   "Staff accounts",
+   "/crm/staff"
+  ],
+  [
+   "Permissions",
+   "/crm/permissions"
+  ],
+  [
+   "Security",
+   "/crm/security"
+  ]
+ ],
+ "super_admin": [
+  [
+   "Summary",
+   "/crm/summary"
+  ],
+  [
+   "Dashboard",
+   "/crm/dashboard"
+  ],
+  [
+   "My tasks",
+   "/crm"
+  ],
+  [
+   "Chat inbox",
+   "/crm/inbox"
+  ],
+  [
+   "All leads",
+   "/crm/leads"
+  ],
+  [
+   "Campus visits",
+   "/crm/visits"
+  ],
+  [
+   "Parent counselling",
+   "/parent-counselling"
+  ],
+  [
+   "Front desk",
+   "/crm/front-desk"
+  ],
+  [
+   "Verification",
+   "/crm/verification"
+  ],
+  [
+   "Accounts",
+   "/crm/accounts"
+  ],
+  [
+   "Import leads",
+   "/crm/import"
+  ],
+  [
+   "Analytics",
+   "/crm/analytics"
+  ],
+  [
+   "Academic overview",
+   "/crm/academics/overview"
+  ],
+  [
+   "Batches & timetable",
+   "/crm/academics"
+  ],
+  [
+   "Mentoring",
+   "/crm/mentor"
+  ],
+  [
+   "Students",
+   "/crm/students"
+  ],
+  [
+   "Alumni",
+   "/crm/alumni"
+  ],
+  [
+   "Hostel",
+   "/crm/hostel"
+  ],
+  [
+   "Transport",
+   "/crm/transport"
+  ],
+  [
+   "Homework",
+   "/crm/homework"
+  ],
+  [
+   "Practice",
+   "/crm/practice"
+  ],
+  [
+   "Syllabus",
+   "/crm/syllabus"
+  ],
+  [
+   "Library",
+   "/crm/library"
+  ],
+  [
+   "Sports",
+   "/crm/sports"
+  ],
+  [
+   "Yoga & wellness",
+   "/crm/activities"
+  ],
+  [
+   "Speaker sessions",
+   "/crm/sessions"
+  ],
+  [
+   "Wellbeing trends",
+   "/crm/wellbeing"
+  ],
+  [
+   "Open Book",
+   "/crm/openbook"
+  ],
+  [
+   "Closed-book exams",
+   "/crm/exams"
+  ],
+  [
+   "Open-book",
+   "/crm/open-book"
+  ],
+  [
+   "Notices",
+   "/crm/notices"
+  ],
+  [
+   "Events calendar",
+   "/crm/events"
+  ],
+  [
+   "Reports & exports",
+   "/crm/exports"
+  ],
+  [
+   "Leave",
+   "/crm/leave"
+  ],
+  [
+   "My profile",
+   "/crm/me"
+  ],
+  [
+   "My attendance",
+   "/crm/my-attendance"
+  ],
+  [
+   "Staff records",
+   "/crm/staff-directory"
+  ],
+  [
+   "Staff attendance",
+   "/crm/staff-attendance"
+  ],
+  [
+   "Knowledge Hub",
+   "/crm/knowledge"
+  ],
+  [
+   "College assistant",
+   "/crm/college-assistant"
+  ],
+  [
+   "Website chat analytics",
+   "/crm/assistant"
+  ],
+  [
+   "WhatsApp setup",
+   "/crm/whatsapp"
+  ],
+  [
+   "Website content",
+   "/crm/cms"
+  ],
+  [
+   "Marketing spend",
+   "/crm/marketing"
+  ],
+  [
+   "Parent access requests",
+   "/crm/parent-requests"
+  ],
+  [
+   "Staff accounts",
+   "/crm/staff"
+  ],
+  [
+   "Permissions",
+   "/crm/permissions"
+  ],
+  [
+   "Security",
+   "/crm/security"
+  ]
+ ],
+ "management": [
+  [
+   "Summary",
+   "/crm/summary"
+  ],
+  [
+   "Dashboard",
+   "/crm/dashboard"
+  ],
+  [
+   "Chat inbox",
+   "/crm/inbox"
+  ],
+  [
+   "All leads",
+   "/crm/leads"
+  ],
+  [
+   "Campus visits",
+   "/crm/visits"
+  ],
+  [
+   "Parent counselling",
+   "/parent-counselling"
+  ],
+  [
+   "Verification",
+   "/crm/verification"
+  ],
+  [
+   "Accounts",
+   "/crm/accounts"
+  ],
+  [
+   "Import leads",
+   "/crm/import"
+  ],
+  [
+   "Analytics",
+   "/crm/analytics"
+  ],
+  [
+   "Academic overview",
+   "/crm/academics/overview"
+  ],
+  [
+   "Students",
+   "/crm/students"
+  ],
+  [
+   "Hostel",
+   "/crm/hostel"
+  ],
+  [
+   "Transport",
+   "/crm/transport"
+  ],
+  [
+   "Practice",
+   "/crm/practice"
+  ],
+  [
+   "Syllabus",
+   "/crm/syllabus"
+  ],
+  [
+   "Sports",
+   "/crm/sports"
+  ],
+  [
+   "Yoga & wellness",
+   "/crm/activities"
+  ],
+  [
+   "Speaker sessions",
+   "/crm/sessions"
+  ],
+  [
+   "Wellbeing trends",
+   "/crm/wellbeing"
+  ],
+  [
+   "Notices",
+   "/crm/notices"
+  ],
+  [
+   "Events calendar",
+   "/crm/events"
+  ],
+  [
+   "Reports & exports",
+   "/crm/exports"
+  ],
+  [
+   "My profile",
+   "/crm/me"
+  ],
+  [
+   "My attendance",
+   "/crm/my-attendance"
+  ],
+  [
+   "Staff records",
+   "/crm/staff-directory"
+  ],
+  [
+   "Staff attendance",
+   "/crm/staff-attendance"
+  ],
+  [
+   "Knowledge Hub",
+   "/crm/knowledge"
+  ],
+  [
+   "College assistant",
+   "/crm/college-assistant"
+  ],
+  [
+   "Website chat analytics",
+   "/crm/assistant"
+  ],
+  [
+   "WhatsApp setup",
+   "/crm/whatsapp"
+  ],
+  [
+   "Website content",
+   "/crm/cms"
+  ],
+  [
+   "Marketing spend",
+   "/crm/marketing"
+  ],
+  [
+   "Parent access requests",
+   "/crm/parent-requests"
+  ],
+  [
+   "Security",
+   "/crm/security"
+  ]
+ ],
+ "principal": [
+  [
+   "Summary",
+   "/crm/summary"
+  ],
+  [
+   "Dashboard",
+   "/crm/dashboard"
+  ],
+  [
+   "All leads",
+   "/crm/leads"
+  ],
+  [
+   "Campus visits",
+   "/crm/visits"
+  ],
+  [
+   "Verification",
+   "/crm/verification"
+  ],
+  [
+   "Analytics",
+   "/crm/analytics"
+  ],
+  [
+   "Academic overview",
+   "/crm/academics/overview"
+  ],
+  [
+   "Batches & timetable",
+   "/crm/academics"
+  ],
+  [
+   "Mentoring",
+   "/crm/mentor"
+  ],
+  [
+   "Students",
+   "/crm/students"
+  ],
+  [
+   "Hostel",
+   "/crm/hostel"
+  ],
+  [
+   "Transport",
+   "/crm/transport"
+  ],
+  [
+   "Homework",
+   "/crm/homework"
+  ],
+  [
+   "Practice",
+   "/crm/practice"
+  ],
+  [
+   "Syllabus",
+   "/crm/syllabus"
+  ],
+  [
+   "Sports",
+   "/crm/sports"
+  ],
+  [
+   "Yoga & wellness",
+   "/crm/activities"
+  ],
+  [
+   "Speaker sessions",
+   "/crm/sessions"
+  ],
+  [
+   "Wellbeing trends",
+   "/crm/wellbeing"
+  ],
+  [
+   "Open Book",
+   "/crm/openbook"
+  ],
+  [
+   "Closed-book exams",
+   "/crm/exams"
+  ],
+  [
+   "Open-book",
+   "/crm/open-book"
+  ],
+  [
+   "Notices",
+   "/crm/notices"
+  ],
+  [
+   "Events calendar",
+   "/crm/events"
+  ],
+  [
+   "Reports & exports",
+   "/crm/exports"
+  ],
+  [
+   "Leave",
+   "/crm/leave"
+  ],
+  [
+   "My profile",
+   "/crm/me"
+  ],
+  [
+   "My attendance",
+   "/crm/my-attendance"
+  ],
+  [
+   "Staff records",
+   "/crm/staff-directory"
+  ],
+  [
+   "Staff attendance",
+   "/crm/staff-attendance"
+  ],
+  [
+   "Knowledge Hub",
+   "/crm/knowledge"
+  ],
+  [
+   "College assistant",
+   "/crm/college-assistant"
+  ],
+  [
+   "Website content",
+   "/crm/cms"
+  ],
+  [
+   "Security",
+   "/crm/security"
+  ]
+ ],
+ "admission_manager": [
+  [
+   "Summary",
+   "/crm/summary"
+  ],
+  [
+   "Dashboard",
+   "/crm/dashboard"
+  ],
+  [
+   "My tasks",
+   "/crm"
+  ],
+  [
+   "Chat inbox",
+   "/crm/inbox"
+  ],
+  [
+   "All leads",
+   "/crm/leads"
+  ],
+  [
+   "Campus visits",
+   "/crm/visits"
+  ],
+  [
+   "Parent counselling",
+   "/parent-counselling"
+  ],
+  [
+   "Verification",
+   "/crm/verification"
+  ],
+  [
+   "Accounts",
+   "/crm/accounts"
+  ],
+  [
+   "Import leads",
+   "/crm/import"
+  ],
+  [
+   "Analytics",
+   "/crm/analytics"
+  ],
+  [
+   "Notices",
+   "/crm/notices"
+  ],
+  [
+   "Events calendar",
+   "/crm/events"
+  ],
+  [
+   "Reports & exports",
+   "/crm/exports"
+  ],
+  [
+   "Leave",
+   "/crm/leave"
+  ],
+  [
+   "My profile",
+   "/crm/me"
+  ],
+  [
+   "My attendance",
+   "/crm/my-attendance"
+  ],
+  [
+   "Knowledge Hub",
+   "/crm/knowledge"
+  ],
+  [
+   "College assistant",
+   "/crm/college-assistant"
+  ],
+  [
+   "Website chat analytics",
+   "/crm/assistant"
+  ],
+  [
+   "WhatsApp setup",
+   "/crm/whatsapp"
+  ],
+  [
+   "Website content",
+   "/crm/cms"
+  ],
+  [
+   "Parent access requests",
+   "/crm/parent-requests"
+  ]
+ ],
+ "data_executive": [
+  [
+   "All leads",
+   "/crm/leads"
+  ],
+  [
+   "Campus visits",
+   "/crm/visits"
+  ],
+  [
+   "Verification",
+   "/crm/verification"
+  ],
+  [
+   "Import leads",
+   "/crm/import"
+  ],
+  [
+   "Analytics",
+   "/crm/analytics"
+  ],
+  [
+   "Alumni",
+   "/crm/alumni"
+  ],
+  [
+   "Speaker sessions",
+   "/crm/sessions"
+  ],
+  [
+   "Notices",
+   "/crm/notices"
+  ],
+  [
+   "Events calendar",
+   "/crm/events"
+  ],
+  [
+   "Leave",
+   "/crm/leave"
+  ],
+  [
+   "My profile",
+   "/crm/me"
+  ],
+  [
+   "My attendance",
+   "/crm/my-attendance"
+  ],
+  [
+   "Knowledge Hub",
+   "/crm/knowledge"
+  ],
+  [
+   "Website content",
+   "/crm/cms"
+  ],
+  [
+   "Marketing spend",
+   "/crm/marketing"
+  ]
+ ],
+ "telecaller": [
+  [
+   "My tasks",
+   "/crm"
+  ],
+  [
+   "Chat inbox",
+   "/crm/inbox"
+  ],
+  [
+   "My leads",
+   "/crm/leads"
+  ],
+  [
+   "Campus visits",
+   "/crm/visits"
+  ],
+  [
+   "Notices",
+   "/crm/notices"
+  ],
+  [
+   "Events calendar",
+   "/crm/events"
+  ],
+  [
+   "Reports & exports",
+   "/crm/exports"
+  ],
+  [
+   "Leave",
+   "/crm/leave"
+  ],
+  [
+   "My profile",
+   "/crm/me"
+  ],
+  [
+   "My attendance",
+   "/crm/my-attendance"
+  ],
+  [
+   "Knowledge Hub",
+   "/crm/knowledge"
+  ]
+ ],
+ "admission_counsellor": [
+  [
+   "My tasks",
+   "/crm"
+  ],
+  [
+   "Chat inbox",
+   "/crm/inbox"
+  ],
+  [
+   "My leads",
+   "/crm/leads"
+  ],
+  [
+   "Campus visits",
+   "/crm/visits"
+  ],
+  [
+   "Parent counselling",
+   "/parent-counselling"
+  ],
+  [
+   "Verification",
+   "/crm/verification"
+  ],
+  [
+   "Notices",
+   "/crm/notices"
+  ],
+  [
+   "Events calendar",
+   "/crm/events"
+  ],
+  [
+   "Reports & exports",
+   "/crm/exports"
+  ],
+  [
+   "Leave",
+   "/crm/leave"
+  ],
+  [
+   "My profile",
+   "/crm/me"
+  ],
+  [
+   "My attendance",
+   "/crm/my-attendance"
+  ],
+  [
+   "Knowledge Hub",
+   "/crm/knowledge"
+  ]
+ ],
+ "front_desk": [
+  [
+   "Chat inbox",
+   "/crm/inbox"
+  ],
+  [
+   "All leads",
+   "/crm/leads"
+  ],
+  [
+   "Campus visits",
+   "/crm/visits"
+  ],
+  [
+   "Front desk",
+   "/crm/front-desk"
+  ],
+  [
+   "Verification",
+   "/crm/verification"
+  ],
+  [
+   "Analytics",
+   "/crm/analytics"
+  ],
+  [
+   "Notices",
+   "/crm/notices"
+  ],
+  [
+   "Events calendar",
+   "/crm/events"
+  ],
+  [
+   "Leave",
+   "/crm/leave"
+  ],
+  [
+   "My profile",
+   "/crm/me"
+  ],
+  [
+   "My attendance",
+   "/crm/my-attendance"
+  ],
+  [
+   "Knowledge Hub",
+   "/crm/knowledge"
+  ]
+ ],
+ "admission_office": [
+  [
+   "Summary",
+   "/crm/summary"
+  ],
+  [
+   "All leads",
+   "/crm/leads"
+  ],
+  [
+   "Campus visits",
+   "/crm/visits"
+  ],
+  [
+   "Verification",
+   "/crm/verification"
+  ],
+  [
+   "Analytics",
+   "/crm/analytics"
+  ],
+  [
+   "Students",
+   "/crm/students"
+  ],
+  [
+   "Notices",
+   "/crm/notices"
+  ],
+  [
+   "Events calendar",
+   "/crm/events"
+  ],
+  [
+   "Reports & exports",
+   "/crm/exports"
+  ],
+  [
+   "Leave",
+   "/crm/leave"
+  ],
+  [
+   "My profile",
+   "/crm/me"
+  ],
+  [
+   "My attendance",
+   "/crm/my-attendance"
+  ],
+  [
+   "Knowledge Hub",
+   "/crm/knowledge"
+  ],
+  [
+   "College assistant",
+   "/crm/college-assistant"
+  ],
+  [
+   "Website content",
+   "/crm/cms"
+  ],
+  [
+   "Parent access requests",
+   "/crm/parent-requests"
+  ]
+ ],
+ "accounts": [
+  [
+   "Summary",
+   "/crm/summary"
+  ],
+  [
+   "All leads",
+   "/crm/leads"
+  ],
+  [
+   "Campus visits",
+   "/crm/visits"
+  ],
+  [
+   "Verification",
+   "/crm/verification"
+  ],
+  [
+   "Accounts",
+   "/crm/accounts"
+  ],
+  [
+   "Analytics",
+   "/crm/analytics"
+  ],
+  [
+   "Students",
+   "/crm/students"
+  ],
+  [
+   "Notices",
+   "/crm/notices"
+  ],
+  [
+   "Events calendar",
+   "/crm/events"
+  ],
+  [
+   "Reports & exports",
+   "/crm/exports"
+  ],
+  [
+   "Leave",
+   "/crm/leave"
+  ],
+  [
+   "My profile",
+   "/crm/me"
+  ],
+  [
+   "My attendance",
+   "/crm/my-attendance"
+  ],
+  [
+   "Knowledge Hub",
+   "/crm/knowledge"
+  ],
+  [
+   "College assistant",
+   "/crm/college-assistant"
+  ],
+  [
+   "Website content",
+   "/crm/cms"
+  ]
+ ],
+ "admin_office": [
+  [
+   "Summary",
+   "/crm/summary"
+  ],
+  [
+   "All leads",
+   "/crm/leads"
+  ],
+  [
+   "Campus visits",
+   "/crm/visits"
+  ],
+  [
+   "Front desk",
+   "/crm/front-desk"
+  ],
+  [
+   "Verification",
+   "/crm/verification"
+  ],
+  [
+   "Analytics",
+   "/crm/analytics"
+  ],
+  [
+   "Batches & timetable",
+   "/crm/academics"
+  ],
+  [
+   "Students",
+   "/crm/students"
+  ],
+  [
+   "Alumni",
+   "/crm/alumni"
+  ],
+  [
+   "Library",
+   "/crm/library"
+  ],
+  [
+   "Notices",
+   "/crm/notices"
+  ],
+  [
+   "Events calendar",
+   "/crm/events"
+  ],
+  [
+   "Reports & exports",
+   "/crm/exports"
+  ],
+  [
+   "Leave",
+   "/crm/leave"
+  ],
+  [
+   "My profile",
+   "/crm/me"
+  ],
+  [
+   "My attendance",
+   "/crm/my-attendance"
+  ],
+  [
+   "Staff records",
+   "/crm/staff-directory"
+  ],
+  [
+   "Staff attendance",
+   "/crm/staff-attendance"
+  ],
+  [
+   "Knowledge Hub",
+   "/crm/knowledge"
+  ],
+  [
+   "College assistant",
+   "/crm/college-assistant"
+  ],
+  [
+   "Parent access requests",
+   "/crm/parent-requests"
+  ]
+ ],
+ "academic_coordinator": [
+  [
+   "Summary",
+   "/crm/summary"
+  ],
+  [
+   "Analytics",
+   "/crm/analytics"
+  ],
+  [
+   "Academic overview",
+   "/crm/academics/overview"
+  ],
+  [
+   "Batches & timetable",
+   "/crm/academics"
+  ],
+  [
+   "Student 360",
+   "/crm/students"
+  ],
+  [
+   "Homework",
+   "/crm/homework"
+  ],
+  [
+   "Practice",
+   "/crm/practice"
+  ],
+  [
+   "Syllabus",
+   "/crm/syllabus"
+  ],
+  [
+   "Sports",
+   "/crm/sports"
+  ],
+  [
+   "Yoga & wellness",
+   "/crm/activities"
+  ],
+  [
+   "Speaker sessions",
+   "/crm/sessions"
+  ],
+  [
+   "Open Book",
+   "/crm/openbook"
+  ],
+  [
+   "Closed-book exams",
+   "/crm/exams"
+  ],
+  [
+   "Open-book",
+   "/crm/open-book"
+  ],
+  [
+   "Notices",
+   "/crm/notices"
+  ],
+  [
+   "Events calendar",
+   "/crm/events"
+  ],
+  [
+   "Reports & exports",
+   "/crm/exports"
+  ],
+  [
+   "Leave",
+   "/crm/leave"
+  ],
+  [
+   "My profile",
+   "/crm/me"
+  ],
+  [
+   "My attendance",
+   "/crm/my-attendance"
+  ],
+  [
+   "Knowledge Hub",
+   "/crm/knowledge"
+  ],
+  [
+   "College assistant",
+   "/crm/college-assistant"
+  ],
+  [
+   "Website content",
+   "/crm/cms"
+  ]
+ ],
+ "class_teacher": [
+  [
+   "Summary",
+   "/crm/summary"
+  ],
+  [
+   "Analytics",
+   "/crm/analytics"
+  ],
+  [
+   "My classes",
+   "/crm/academics/my-classes"
+  ],
+  [
+   "Mentoring",
+   "/crm/mentor"
+  ],
+  [
+   "Student 360",
+   "/crm/students"
+  ],
+  [
+   "Homework",
+   "/crm/homework"
+  ],
+  [
+   "Practice",
+   "/crm/practice"
+  ],
+  [
+   "Syllabus",
+   "/crm/syllabus"
+  ],
+  [
+   "Sports",
+   "/crm/sports"
+  ],
+  [
+   "Yoga & wellness",
+   "/crm/activities"
+  ],
+  [
+   "Open Book",
+   "/crm/openbook"
+  ],
+  [
+   "Closed-book exams",
+   "/crm/exams"
+  ],
+  [
+   "Notices",
+   "/crm/notices"
+  ],
+  [
+   "Events calendar",
+   "/crm/events"
+  ],
+  [
+   "Reports & exports",
+   "/crm/exports"
+  ],
+  [
+   "Leave",
+   "/crm/leave"
+  ],
+  [
+   "My profile",
+   "/crm/me"
+  ],
+  [
+   "My attendance",
+   "/crm/my-attendance"
+  ],
+  [
+   "Knowledge Hub",
+   "/crm/knowledge"
+  ],
+  [
+   "College assistant",
+   "/crm/college-assistant"
+  ]
+ ],
+ "faculty": [
+  [
+   "Summary",
+   "/crm/summary"
+  ],
+  [
+   "Analytics",
+   "/crm/analytics"
+  ],
+  [
+   "My classes",
+   "/crm/academics/my-classes"
+  ],
+  [
+   "Student 360",
+   "/crm/students"
+  ],
+  [
+   "Homework",
+   "/crm/homework"
+  ],
+  [
+   "Practice",
+   "/crm/practice"
+  ],
+  [
+   "Syllabus",
+   "/crm/syllabus"
+  ],
+  [
+   "Open Book",
+   "/crm/openbook"
+  ],
+  [
+   "Closed-book exams",
+   "/crm/exams"
+  ],
+  [
+   "Open-book",
+   "/crm/open-book"
+  ],
+  [
+   "Notices",
+   "/crm/notices"
+  ],
+  [
+   "Events calendar",
+   "/crm/events"
+  ],
+  [
+   "Reports & exports",
+   "/crm/exports"
+  ],
+  [
+   "Leave",
+   "/crm/leave"
+  ],
+  [
+   "My profile",
+   "/crm/me"
+  ],
+  [
+   "My attendance",
+   "/crm/my-attendance"
+  ],
+  [
+   "Knowledge Hub",
+   "/crm/knowledge"
+  ],
+  [
+   "College assistant",
+   "/crm/college-assistant"
+  ]
+ ],
+ "hostel_warden": [
+  [
+   "Summary",
+   "/crm/summary"
+  ],
+  [
+   "Front desk",
+   "/crm/front-desk"
+  ],
+  [
+   "Analytics",
+   "/crm/analytics"
+  ],
+  [
+   "Students",
+   "/crm/students"
+  ],
+  [
+   "Hostel",
+   "/crm/hostel"
+  ],
+  [
+   "Sports",
+   "/crm/sports"
+  ],
+  [
+   "Yoga & wellness",
+   "/crm/activities"
+  ],
+  [
+   "Notices",
+   "/crm/notices"
+  ],
+  [
+   "Events calendar",
+   "/crm/events"
+  ],
+  [
+   "Reports & exports",
+   "/crm/exports"
+  ],
+  [
+   "Leave",
+   "/crm/leave"
+  ],
+  [
+   "My profile",
+   "/crm/me"
+  ],
+  [
+   "My attendance",
+   "/crm/my-attendance"
+  ],
+  [
+   "Knowledge Hub",
+   "/crm/knowledge"
+  ],
+  [
+   "Website content",
+   "/crm/cms"
+  ]
+ ],
+ "transport_incharge": [
+  [
+   "Summary",
+   "/crm/summary"
+  ],
+  [
+   "Students",
+   "/crm/students"
+  ],
+  [
+   "Transport",
+   "/crm/transport"
+  ],
+  [
+   "Notices",
+   "/crm/notices"
+  ],
+  [
+   "Events calendar",
+   "/crm/events"
+  ],
+  [
+   "Reports & exports",
+   "/crm/exports"
+  ],
+  [
+   "Leave",
+   "/crm/leave"
+  ],
+  [
+   "My profile",
+   "/crm/me"
+  ],
+  [
+   "My attendance",
+   "/crm/my-attendance"
+  ],
+  [
+   "Knowledge Hub",
+   "/crm/knowledge"
+  ],
+  [
+   "Website content",
+   "/crm/cms"
+  ]
+ ],
+ "sports_coach": [
+  [
+   "Analytics",
+   "/crm/analytics"
+  ],
+  [
+   "Sports",
+   "/crm/sports"
+  ],
+  [
+   "Yoga & wellness",
+   "/crm/activities"
+  ],
+  [
+   "Notices",
+   "/crm/notices"
+  ],
+  [
+   "Events calendar",
+   "/crm/events"
+  ],
+  [
+   "Leave",
+   "/crm/leave"
+  ],
+  [
+   "My profile",
+   "/crm/me"
+  ],
+  [
+   "My attendance",
+   "/crm/my-attendance"
+  ],
+  [
+   "Knowledge Hub",
+   "/crm/knowledge"
+  ]
+ ],
+ "student_counsellor": [
+  [
+   "Counsellor dashboard",
+   "/crm/wellbeing"
+  ],
+  [
+   "Notices",
+   "/crm/notices"
+  ],
+  [
+   "Events calendar",
+   "/crm/events"
+  ],
+  [
+   "Leave",
+   "/crm/leave"
+  ],
+  [
+   "My profile",
+   "/crm/me"
+  ],
+  [
+   "My attendance",
+   "/crm/my-attendance"
+  ],
+  [
+   "Knowledge Hub",
+   "/crm/knowledge"
+  ]
+ ]
+}

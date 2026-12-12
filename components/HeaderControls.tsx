@@ -73,7 +73,7 @@ export function MobileMenu({ items, track, enquire, menuLabel }: { items: { href
         aria-expanded={open}
         aria-controls="mobile-nav"
         onClick={() => setOpen((v) => !v)}
-        className="grid h-10 w-10 place-items-center rounded-full border border-line text-ink"
+        className="grid h-10 w-10 place-items-center rounded-lg border border-line text-ink"
       >
         <span className="sr-only">{menuLabel}</span>
         <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
@@ -115,7 +115,7 @@ export function NavLink({ href, children }: { href: string; children: React.Reac
     <Link
       href={href}
       aria-current={active ? 'page' : undefined}
-      className={`whitespace-nowrap rounded-full px-2 py-2 text-sm font-medium transition 2xl:px-2.5 ${active ? 'text-maroon dark:text-gold' : 'text-ink/80 hover:text-ink'}`}
+      className={`relative whitespace-nowrap px-2 py-2 text-sm font-semibold transition after:absolute after:inset-x-2 after:-bottom-0.5 after:h-0.5 after:rounded-full after:transition 2xl:px-2.5 ${active ? 'text-maroon after:bg-maroon dark:text-gold dark:after:bg-gold' : 'text-navy/80 after:bg-transparent hover:text-maroon dark:text-white/80 dark:hover:text-gold'}`}
     >
       {children}
     </Link>

@@ -334,6 +334,22 @@ export function DevLoginForm({ staff, next }: { staff: { id: string; name: strin
   );
 }
 
+/** Password field with a Show / Hide button (same name and autocomplete as a plain password input). */
+function PasswordBox({ name, autoComplete, labelClass }: { name: string; autoComplete: string; labelClass: string }) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="relative">
+      <label className="block">
+        <span className={labelClass}>Password</span>
+        <input name={name} type={show ? 'text' : 'password'} autoComplete={autoComplete} className="input pr-16" required />
+      </label>
+      <button type="button" onClick={() => setShow((v) => !v)} aria-pressed={show} aria-label={show ? 'Hide password' : 'Show password'} className="absolute bottom-[5px] right-2 h-8 rounded-md px-2 text-xs font-semibold text-muted hover:text-heading">
+        {show ? 'Hide' : 'Show'}
+      </button>
+    </div>
+  );
+}
+
 export function PasswordLoginForm({ next }: { next?: string | null } = {}) {
   // Chrome fills the saved *student* login (Register Number + password) into this staff form. Detect it, clear
   // both boxes and say what to type instead (checked for a few seconds after load: autofill arrives late).
@@ -374,10 +390,7 @@ export function PasswordLoginForm({ next }: { next?: string | null } = {}) {
         {/* text, not type=email: a browser-filled Register Number must reach the server and get a clear message instead of a silent block; "section-staff" keeps Chrome's saved staff and student logins apart */}
         <input name="email" type="text" inputMode="email" autoCapitalize="none" spellCheck={false} autoComplete="section-staff username" placeholder="name@college email" className="input" required data-testid="staff-email" />
       </label>
-      <label className="block">
-        <span className={lbl}>Password</span>
-        <input name="password" type="password" autoComplete="section-staff current-password" className="input" required />
-      </label>
+      <PasswordBox name="password" autoComplete="section-staff current-password" labelClass={lbl} />
       <Submit className="btn-primary w-full py-3">Sign in</Submit>
     </ActionForm>
     </div>
