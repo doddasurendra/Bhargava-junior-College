@@ -41,6 +41,12 @@ export async function requireTeaches(user: Staff, batchId: string) {
   if (!(await canTeachBatch(user, batchId))) throw new SchoolError('You don’t teach this batch.');
 }
 
+/** For the Teaching Staff menu: how many mentees, and how many active sections they are class teacher of. */
+export async function teachingDuties(staffId: string) {
+  const [m, all] = await Promise.all([menteeIds(staffId), allBatches()]);
+  return { mentees: m.size, classTeacherOf: all.filter((b) => b.data.active && b.data.classTeacherId === staffId).length };
+}
+
 export async function menteeIds(mentorId: string) {
   return new Set((await mentorships.list(store(), { k1: mentorId })).map((m) => m.data.studentId));
 }
@@ -52,11 +58,12 @@ export async function menteeIds(mentorId: string) {
 export async function visibleStudentIds(user: Staff): Promise<Set<string> | 'all'> {
   if (!can(user, 'students.view')) return new Set();
   const role = user.roles[0];
-  if (['faculty', 'class_teacher'].includes(role)) {
+  if (role === 'teaching_staff') {
+    // their batches (timetable or class teacher) and their mentees
     const ids = new Set<string>();
     const mine = await myBatchIds(user);
     for (const b of await allBatches()) if (mine.has(b.id)) b.data.studentIds.forEach((s) => ids.add(s));
-    if (role === 'class_teacher') (await menteeIds(user.id)).forEach((s) => ids.add(s));
+    (await menteeIds(user.id)).forEach((s) => ids.add(s));
     return ids;
   }
   if (role === 'hostel_warden') return new Set((await allStudents()).filter((s) => s.stay === 'hostel').map((s) => s.id));
@@ -74,7 +81,7 @@ export async function seesStudent(user: Staff, studentId: string) {
 }
 
 /** Roles that read every student's academic record (Student 360), without write access outside their own classes. */
-export const ACADEMIC_READ_ROLES = ['faculty', 'class_teacher', 'academic_coordinator'];
+export const ACADEMIC_READ_ROLES = ['teaching_staff', 'academic_coordinator'];
 
 /**
  * Which students this staff member may READ (master prompt §3, Level 2): teachers see every student's

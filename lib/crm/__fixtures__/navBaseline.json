@@ -1205,28 +1205,8 @@
    "/crm/students"
   ],
   [
-   "Homework",
-   "/crm/homework"
-  ],
-  [
-   "Practice",
-   "/crm/practice"
-  ],
-  [
    "Syllabus",
    "/crm/syllabus"
-  ],
-  [
-   "Sports",
-   "/crm/sports"
-  ],
-  [
-   "Yoga & wellness",
-   "/crm/activities"
-  ],
-  [
-   "Speaker sessions",
-   "/crm/sessions"
   ],
   [
    "Open Book",
@@ -1249,7 +1229,7 @@
    "/crm/events"
   ],
   [
-   "Reports & exports",
+   "Attendance & student reports",
    "/crm/exports"
   ],
   [
@@ -1275,162 +1255,6 @@
   [
    "Website content",
    "/crm/cms"
-  ]
- ],
- "class_teacher": [
-  [
-   "Summary",
-   "/crm/summary"
-  ],
-  [
-   "Analytics",
-   "/crm/analytics"
-  ],
-  [
-   "My classes",
-   "/crm/academics/my-classes"
-  ],
-  [
-   "Mentoring",
-   "/crm/mentor"
-  ],
-  [
-   "Student 360",
-   "/crm/students"
-  ],
-  [
-   "Homework",
-   "/crm/homework"
-  ],
-  [
-   "Practice",
-   "/crm/practice"
-  ],
-  [
-   "Syllabus",
-   "/crm/syllabus"
-  ],
-  [
-   "Sports",
-   "/crm/sports"
-  ],
-  [
-   "Yoga & wellness",
-   "/crm/activities"
-  ],
-  [
-   "Open Book",
-   "/crm/openbook"
-  ],
-  [
-   "Closed-book exams",
-   "/crm/exams"
-  ],
-  [
-   "Notices",
-   "/crm/notices"
-  ],
-  [
-   "Events calendar",
-   "/crm/events"
-  ],
-  [
-   "Reports & exports",
-   "/crm/exports"
-  ],
-  [
-   "Leave",
-   "/crm/leave"
-  ],
-  [
-   "My profile",
-   "/crm/me"
-  ],
-  [
-   "My attendance",
-   "/crm/my-attendance"
-  ],
-  [
-   "Knowledge Hub",
-   "/crm/knowledge"
-  ],
-  [
-   "College assistant",
-   "/crm/college-assistant"
-  ]
- ],
- "faculty": [
-  [
-   "Summary",
-   "/crm/summary"
-  ],
-  [
-   "Analytics",
-   "/crm/analytics"
-  ],
-  [
-   "My classes",
-   "/crm/academics/my-classes"
-  ],
-  [
-   "Student 360",
-   "/crm/students"
-  ],
-  [
-   "Homework",
-   "/crm/homework"
-  ],
-  [
-   "Practice",
-   "/crm/practice"
-  ],
-  [
-   "Syllabus",
-   "/crm/syllabus"
-  ],
-  [
-   "Open Book",
-   "/crm/openbook"
-  ],
-  [
-   "Closed-book exams",
-   "/crm/exams"
-  ],
-  [
-   "Open-book",
-   "/crm/open-book"
-  ],
-  [
-   "Notices",
-   "/crm/notices"
-  ],
-  [
-   "Events calendar",
-   "/crm/events"
-  ],
-  [
-   "Reports & exports",
-   "/crm/exports"
-  ],
-  [
-   "Leave",
-   "/crm/leave"
-  ],
-  [
-   "My profile",
-   "/crm/me"
-  ],
-  [
-   "My attendance",
-   "/crm/my-attendance"
-  ],
-  [
-   "Knowledge Hub",
-   "/crm/knowledge"
-  ],
-  [
-   "College assistant",
-   "/crm/college-assistant"
   ]
  ],
  "hostel_warden": [
@@ -1607,6 +1431,80 @@
   [
    "Knowledge Hub",
    "/crm/knowledge"
+  ]
+ ],
+ "teaching_staff": [
+  [
+   "My Dashboard",
+   "/crm/academics/my-classes"
+  ],
+  [
+   "My Classes & Timetable",
+   "/crm/academics/my-classes/timetable"
+  ],
+  [
+   "Attendance",
+   "/crm/academics/my-classes/attendance"
+  ],
+  [
+   "Marks & Exams",
+   "/crm/academics/my-classes/marks"
+  ],
+  [
+   "Syllabus coverage",
+   "/crm/syllabus"
+  ],
+  [
+   "Doubts",
+   "/crm/academics/my-classes/doubts"
+  ],
+  [
+   "Homework",
+   "/crm/homework"
+  ],
+  [
+   "Practice",
+   "/crm/practice"
+  ],
+  [
+   "Open Book",
+   "/crm/openbook"
+  ],
+  [
+   "Student 360",
+   "/crm/students"
+  ],
+  [
+   "Export my sections",
+   "/crm/exports"
+  ],
+  [
+   "Notices",
+   "/crm/notices"
+  ],
+  [
+   "Events calendar",
+   "/crm/events"
+  ],
+  [
+   "Leave",
+   "/crm/leave"
+  ],
+  [
+   "My Profile",
+   "/crm/me"
+  ],
+  [
+   "My attendance",
+   "/crm/my-attendance"
+  ],
+  [
+   "Knowledge Hub",
+   "/crm/knowledge"
+  ],
+  [
+   "College assistant",
+   "/crm/college-assistant"
   ]
  ]
 }

@@ -9,7 +9,8 @@ import { ROLES, type CrmLead, type Role, type Staff } from './types';
 const SEE_ALL_LEADS: Role[] = ['super_admin', 'management', 'principal', 'admission_manager', 'data_executive', 'front_desk', 'admission_office', 'accounts', 'admin_office'];
 const MANAGE: Role[] = ['super_admin', 'management', 'admission_manager'];
 const ACADEMIC_HEADS: Role[] = ['super_admin', 'principal', 'academic_coordinator'];
-const TEACHERS: Role[] = ['faculty', 'class_teacher'];
+/** Faculty, Class Teacher and Mentor are one role since Dec 2026 (lib/crm/types.ts normalizeRoles). */
+const TEACHERS: Role[] = ['teaching_staff'];
 
 export const DEFAULT_RULES = {
   // ---- admissions CRM
@@ -51,29 +52,34 @@ export const DEFAULT_RULES = {
   'guardians.manage': [...MANAGE, 'admin_office', 'admission_office'],
 
   // ---- students, academics (§9A.2 rows 3, 10–12, 15)
-  'students.view': ['super_admin', 'management', 'principal', 'academic_coordinator', 'admin_office', 'admission_office', 'accounts', 'faculty', 'class_teacher', 'hostel_warden', 'transport_incharge'],
+  'students.view': ['super_admin', 'management', 'principal', 'academic_coordinator', 'admin_office', 'admission_office', 'accounts', 'teaching_staff', 'hostel_warden', 'transport_incharge'],
   'students.manage': ['super_admin', 'admin_office'],
   'certificates.issue': ['super_admin', 'admin_office'],
   'academics.manage': [...ACADEMIC_HEADS, 'admin_office'],
   'academics.view': [...ACADEMIC_HEADS, 'management'],
-  'tests.manage': [...ACADEMIC_HEADS, 'faculty'],
+  'tests.manage': [...ACADEMIC_HEADS, ...TEACHERS],
   'results.publish': ACADEMIC_HEADS,
   'attendance.mark': [...ACADEMIC_HEADS, ...TEACHERS],
-  'materials.upload': [...ACADEMIC_HEADS, 'faculty'],
-  'doubts.answer': [...ACADEMIC_HEADS, 'faculty'],
-  'mentor.notes': ['super_admin', 'principal', 'class_teacher'],
-  'wellbeing.view': ['super_admin', 'principal', 'class_teacher'],
+  'materials.upload': [...ACADEMIC_HEADS, ...TEACHERS],
+  'doubts.answer': [...ACADEMIC_HEADS, ...TEACHERS],
+  'mentor.notes': ['super_admin', 'principal', ...TEACHERS],
+  'wellbeing.view': ['super_admin', 'principal', ...TEACHERS],
   'notices.publish': ['super_admin', 'principal', 'academic_coordinator', 'admin_office', 'hostel_warden', 'data_executive'],
   'ptm.manage': ['super_admin', 'principal', ...TEACHERS],
   'messages.reply': ['super_admin', 'principal', ...TEACHERS],
-  'discipline.record': ['super_admin', 'principal', 'class_teacher'],
+  'discipline.record': ['super_admin', 'principal', ...TEACHERS],
   // every employee may apply for leave (the approver can't approve their own)
   'leave.request': ['principal', 'admission_manager', 'data_executive', 'telecaller', 'admission_counsellor', 'front_desk', 'admission_office', 'accounts', 'admin_office', 'academic_coordinator', ...TEACHERS, 'hostel_warden', 'transport_incharge', 'sports_coach', 'student_counsellor'],
   'leave.approve': ['super_admin', 'principal'],
   /** see and correct every staff member's own attendance (everyone else sees only their own) */
   'staff.attendance': ['super_admin', 'principal', 'admin_office', 'management'],
   'alumni.manage': ['super_admin', 'admin_office', 'data_executive'],
-  'homework.assign': [...ACADEMIC_HEADS, ...TEACHERS],
+  // the Academic Coordinator / Exam Cell no longer uses homework or practice (Dec 2026)
+  'homework.assign': ['super_admin', 'principal', ...TEACHERS],
+  /** mark syllabus topics as taught (who could before homework was split from it) */
+  'syllabus.mark': [...ACADEMIC_HEADS, ...TEACHERS],
+  /** open the Practice screen (who could open it before, minus the Academic Coordinator) */
+  'practice.view': ['super_admin', 'principal', 'management', ...TEACHERS],
   'library.manage': ['super_admin', 'admin_office'],
   'events.manage': ['super_admin', 'principal', 'academic_coordinator', 'admin_office', 'data_executive'],
   /** read-only staff directory: employment details, never salary or credentials */
@@ -81,15 +87,17 @@ export const DEFAULT_RULES = {
 
   // ---- student life: sports, speaker sessions, wellbeing, open-book
   'sports.manage': ['super_admin', 'sports_coach'],
-  'sports.view': ['super_admin', 'management', 'principal', 'academic_coordinator', 'class_teacher', 'sports_coach', 'hostel_warden'],
-  'sessions.manage': ['super_admin', 'principal', 'data_executive', 'academic_coordinator'],
+  'sports.view': ['super_admin', 'management', 'principal', 'sports_coach', 'hostel_warden'],
+  'sessions.manage': ['super_admin', 'principal', 'data_executive'],
+  /** see speaker sessions read-only (who could before, minus the Academic Coordinator) */
+  'sessions.view': ['super_admin', 'principal', 'data_executive', 'management'],
   /** private check-ins, notes, bookings, anonymous questions: the counsellor only */
   'wellbeing.counsel': ['student_counsellor'],
   /** anonymous college-wide trends, safety alerts; never names or notes */
   'wellbeing.trends': ['super_admin', 'management', 'principal'],
   /** edit the helpline list */
   'wellbeing.helplines': ['super_admin', 'principal', 'student_counsellor'],
-  'openbook.manage': [...ACADEMIC_HEADS, 'faculty'],
+  'openbook.manage': [...ACADEMIC_HEADS, ...TEACHERS],
 
   // ---- Open Book (AI digital library & exam preparation)
   'ob.manage': [...ACADEMIC_HEADS, 'admin_office'],
@@ -107,8 +115,8 @@ export const DEFAULT_RULES = {
 
   // ---- Knowledge Hub (§1–§22): what each person may READ is decided per item by access level and sensitivity
   // (lib/kb/access.ts); these permissions decide who may write, approve and administer.
-  'kb.view': ['super_admin', 'management', 'principal', 'admission_manager', 'data_executive', 'telecaller', 'admission_counsellor', 'front_desk', 'admission_office', 'accounts', 'admin_office', 'academic_coordinator', 'class_teacher', 'faculty', 'hostel_warden', 'transport_incharge', 'sports_coach', 'student_counsellor'],
-  'kb.edit': ['super_admin', 'management', 'principal', 'admission_manager', 'data_executive', 'admission_office', 'accounts', 'admin_office', 'academic_coordinator', 'class_teacher', 'faculty', 'student_counsellor', 'hostel_warden'],
+  'kb.view': ['super_admin', 'management', 'principal', 'admission_manager', 'data_executive', 'telecaller', 'admission_counsellor', 'front_desk', 'admission_office', 'accounts', 'admin_office', 'academic_coordinator', 'teaching_staff', 'hostel_warden', 'transport_incharge', 'sports_coach', 'student_counsellor'],
+  'kb.edit': ['super_admin', 'management', 'principal', 'admission_manager', 'data_executive', 'admission_office', 'accounts', 'admin_office', 'academic_coordinator', 'teaching_staff', 'student_counsellor', 'hostel_warden'],
   'kb.approve': ['super_admin', 'management', 'principal', 'academic_coordinator', 'admission_manager'],
   'kb.analytics': ['super_admin', 'management', 'principal'],
   /** Supabase Integration Centre, KB settings, re-index, retention (Super Admin / Developer) */

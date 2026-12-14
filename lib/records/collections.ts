@@ -523,7 +523,7 @@ export const leaveRequests = collection({
  * Roles a teacher or staff member may ask for on the public registration form. Leadership, Super Admin and
  * Developer accounts are never self-service: they are created by a Super Admin (or a Developer).
  */
-export const SELF_REGISTER_ROLES = ['faculty', 'class_teacher', 'academic_coordinator', 'admission_manager', 'telecaller', 'admission_counsellor', 'front_desk', 'admission_office', 'accounts', 'admin_office', 'hostel_warden', 'transport_incharge', 'data_executive', 'sports_coach', 'student_counsellor'] as const;
+export const SELF_REGISTER_ROLES = ['teaching_staff', 'academic_coordinator', 'admission_manager', 'telecaller', 'admission_counsellor', 'front_desk', 'admission_office', 'accounts', 'admin_office', 'hostel_warden', 'transport_incharge', 'data_executive', 'sports_coach', 'student_counsellor'] as const;
 export const DEPARTMENTS = ['Mathematics', 'Physics', 'Chemistry', 'Biology', 'English', 'Languages', 'Exam cell', 'Admissions', 'Accounts', 'Administration', 'Hostel', 'Transport', 'Marketing', 'Sports', 'Counselling'] as const;
 
 /** A teacher or staff member's request for an account. The sign-in identity exists; access starts only when approved. */
@@ -537,7 +537,8 @@ export const staffRegistrations = collection({
     employeeId: z.string().trim().min(2).max(30),
     department: text(40),
     designation: text(60),
-    requestedRole: z.enum(SELF_REGISTER_ROLES),
+    // requests made before Dec 2026 may say faculty / class_teacher: read as Teaching Staff
+    requestedRole: z.preprocess((v) => (v === 'faculty' || v === 'class_teacher' ? 'teaching_staff' : v), z.enum(SELF_REGISTER_ROLES)),
     status: z.enum(['pending', 'approved', 'rejected']),
     decidedBy: z.string().nullable().default(null),
     decidedAt: z.string().nullable().default(null),

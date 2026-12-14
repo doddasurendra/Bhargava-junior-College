@@ -8,6 +8,7 @@ import { checkSession, revokeSession, startSession, STAFF_IDLE_MS } from '../aut
 import { getRecordStore } from '../records';
 import { can, permissionsFor, pickActiveRole, type Permission } from './permissions';
 import { loadRbac } from './rbac';
+import { isBlockedFor } from './roleRoutes';
 import { getCrmRepo, usingSupabase } from './repo';
 import { decodeToken, encodeToken, MFA_COOKIE, MFA_MAX_AGE_S, ROLE_COOKIE, SESSION_COOKIE, SESSION_MAX_AGE_S, VIEWAS_COOKIE, VIEWAS_MAX_AGE_S } from './session';
 import type { Role, Staff } from './types';
@@ -72,6 +73,11 @@ export function setActiveRole(role: Role) {
 export async function requireStaff(perm?: Permission): Promise<Staff> {
   const staff = await getStaffSession();
   if (!staff) redirect('/crm/login');
+  // a page this role doesn't use (Dec 2026 clean-up): refused even when the URL is typed in
+  if (isBlockedFor(staff.roles[0], headers().get('x-bjc-path'))) {
+    if (headers().get('next-action')) throw new Error('This page isn’t available for your role.');
+    redirect('/crm/forbidden?unavailable=1');
+  }
   if (perm && !can(staff, perm)) {
     if (headers().get('next-action')) throw new Error('You do not have permission to do this.');
     redirect(`/crm/forbidden?need=${encodeURIComponent(perm)}`);

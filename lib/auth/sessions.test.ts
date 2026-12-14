@@ -78,7 +78,7 @@ describe('permission matrix and custom roles (§9A.1, §9A.4)', () => {
   it('defaults match the built-in rules; telecallers can’t see raw phones', () => {
     expect(can({ roles: ['telecaller'] }, 'phone.view')).toBe(false);
     expect(can({ roles: ['front_desk'] }, 'phone.view')).toBe(true);
-    expect(can({ roles: ['faculty'] }, 'fees.dues')).toBe(false); // faculty can't see fees (§9A.3)
+    expect(can({ roles: ['teaching_staff'] }, 'fees.dues')).toBe(false); // faculty can't see fees (§9A.3)
     expect(can({ roles: ['accounts'] }, 'academics.manage')).toBe(false); // accounts can't change academic data
     expect(can({ roles: ['admin_office'] }, 'certificates.issue')).toBe(true);
   });

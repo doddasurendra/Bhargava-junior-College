@@ -16,7 +16,7 @@ const LEVELS = [{ value: 'easy', label: 'Easy' }, { value: 'medium', label: 'Med
 
 export default async function TeacherPracticePage({ searchParams }: { searchParams: { batch?: string } }) {
   const user = await requireStaff();
-  if (!can(user, 'homework.assign') && !can(user, 'academics.view')) return <Panel title="Practice"><p className="text-sm text-muted">Your role doesn’t use practice.</p></Panel>;
+  if (!can(user, 'practice.view')) return <Panel title="Practice"><p className="text-sm text-muted">Your role doesn’t use practice.</p></Panel>;
   const [t, stats] = await Promise.all([teacherPractice(user, searchParams.batch ?? null), can(user, 'academics.view') ? schoolStats(user) : Promise.resolve(null)]);
   const teaches = can(user, 'homework.assign');
 

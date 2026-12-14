@@ -27,7 +27,10 @@ export function middleware(req: NextRequest) {
   if (req.cookies.get('bjc_viewas') && req.method !== 'GET' && req.method !== 'HEAD') {
     return withNoIndex(new NextResponse('Read-only while viewing as another user. Stop “view as” to make changes.', { status: 403 }));
   }
-  return withNoIndex(NextResponse.next());
+  // pages a role doesn't use are refused on the server (lib/crm/roleRoutes.ts via requireStaff); it needs the path
+  const h = new Headers(req.headers);
+  h.set('x-bjc-path', pathname);
+  return withNoIndex(NextResponse.next({ request: { headers: h } }));
 }
 
 function withNoIndex(res: NextResponse) {

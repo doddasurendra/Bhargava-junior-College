@@ -44,7 +44,7 @@ export async function syllabusBatches(user: Staff) {
 }
 
 export async function setChapterStatus(user: Staff, input: { batchId: string; subject: string; chapter: string; status: ChapterStatus }, today = todayIST()) {
-  if (!can(user, 'homework.assign')) throw new SchoolError('You do not have permission to do this.');
+  if (!can(user, 'syllabus.mark')) throw new SchoolError('You do not have permission to do this.');
   if (!(await canTeachBatch(user, input.batchId))) throw new SchoolError('You don’t teach this batch.');
   const batch = (await allBatches()).find((b) => b.id === input.batchId);
   if (!batch) throw new SchoolError('Batch not found.');

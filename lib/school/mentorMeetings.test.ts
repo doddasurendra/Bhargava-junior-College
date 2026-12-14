@@ -9,7 +9,7 @@ let dir: string, cwd: string;
 beforeAll(() => { cwd = process.cwd(); dir = mkdtempSync(path.join(tmpdir(), 'bjc-mm-')); process.chdir(dir); delete process.env.SUPABASE_URL; });
 afterAll(() => { process.chdir(cwd); rmSync(dir, { recursive: true, force: true }); });
 
-const mentor = { id: 'staff-m1', fullName: 'Mentor One', email: null, phone: null, roles: ['class_teacher' as const], active: true };
+const mentor = { id: 'staff-m1', fullName: 'Mentor One', email: null, phone: null, roles: ['teaching_staff' as const], active: true };
 const other = { ...mentor, id: 'staff-m2', fullName: 'Mentor Two' };
 const coach = { ...mentor, id: 'staff-coach', roles: ['sports_coach' as const] };
 

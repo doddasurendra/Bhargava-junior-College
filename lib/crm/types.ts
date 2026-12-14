@@ -16,8 +16,7 @@ export const ROLES = [
   'accounts',
   'admin_office',
   'academic_coordinator',
-  'class_teacher',
-  'faculty',
+  'teaching_staff',
   'hostel_warden',
   'transport_incharge',
   'sports_coach',
@@ -26,6 +25,21 @@ export const ROLES = [
 export type BuiltinRole = (typeof ROLES)[number];
 /** Built-in roles, plus custom roles the Super Admin creates (§9A.1 admin console), keyed custom_<slug>. */
 export type Role = BuiltinRole | `custom_${string}`;
+
+/**
+ * Faculty, Class Teacher and Mentor were merged into one "Teaching Staff" role (Dec 2026). Stored data from
+ * before the merge may still say faculty or class_teacher: those keys are read as teaching_staff everywhere
+ * staff are loaded, so nobody loses access and no role switching between them is left.
+ */
+export const LEGACY_TEACHING_ROLES = ['faculty', 'class_teacher'] as const;
+export function normalizeRoles<T extends string>(roles: readonly T[]): Role[] {
+  const out: Role[] = [];
+  for (const r of roles as readonly string[]) {
+    const k = ((LEGACY_TEACHING_ROLES as readonly string[]).includes(r) ? 'teaching_staff' : r) as Role;
+    if (!out.includes(k)) out.push(k);
+  }
+  return out;
+}
 
 /** Labels for display. Custom role labels are added at runtime by lib/crm/rbac.ts. */
 export const ROLE_LABELS: Record<string, string> = {
@@ -42,8 +56,7 @@ export const ROLE_LABELS: Record<string, string> = {
   accounts: 'Accounts',
   admin_office: 'Admin Office',
   academic_coordinator: 'Academic Coordinator / Exam Cell',
-  class_teacher: 'Class Teacher / Mentor',
-  faculty: 'Faculty',
+  teaching_staff: 'Teaching Staff (Faculty / Class Teacher / Mentor)',
   hostel_warden: 'Hostel Warden',
   transport_incharge: 'Transport In-charge',
   sports_coach: 'Sports Coach',

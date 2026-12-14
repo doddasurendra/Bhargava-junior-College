@@ -20,9 +20,9 @@ let outbound: () => Promise<{ template: string }[]>;
 
 const st = (id: string, roles: Staff['roles']): Staff => ({ id, fullName: id, email: null, phone: null, roles, active: true });
 const coordinator = st('staff-coord', ['academic_coordinator']);
-const faculty = st('staff-fac', ['faculty']);
-const otherFaculty = st('staff-fac2', ['faculty']);
-const mentor = st('staff-mentor', ['class_teacher']);
+const faculty = st('staff-fac', ['teaching_staff']);
+const otherFaculty = st('staff-fac2', ['teaching_staff']);
+const mentor = st('staff-mentor', ['teaching_staff']);
 const warden = st('staff-warden', ['hostel_warden']);
 const accounts = st('staff-accounts', ['accounts']);
 const manager = st('staff-manager', ['admission_manager']);
@@ -258,14 +258,14 @@ describe('admin office', () => {
 describe('access levels (master prompt §3)', () => {
   it('Student 360: every teacher reads every student, but writes stay with their own classes', async () => {
     const C = await import('./common');
-    const stranger = { ...st('staff-fac9', ['faculty']), perms: undefined };
+    const stranger = { ...st('staff-fac9', ['teaching_staff']), perms: undefined };
     expect(await C.readableStudentIds(stranger)).toBe('all');
     expect((await C.visibleStudentIds(stranger)) as Set<string>).toEqual(new Set());
     await expect(C.requireReadsStudent(stranger, s1)).resolves.toBeUndefined();
     const file = await M.studentFile(stranger, s1);
     expect(file.own).toBe(false);
     expect(file.checks).toEqual([]);
-    await expect(M.addMentorNote({ ...st('staff-ct9', ['class_teacher']) }, { studentId: s1, kind: 'note', note: 'x', shareWithParent: false })).rejects.toThrow('not found');
+    await expect(M.addMentorNote({ ...st('staff-ct9', ['teaching_staff']) }, { studentId: s1, kind: 'note', note: 'x', shareWithParent: false })).rejects.toThrow('not found');
     // the warden still reads only hostellers
     const w = await C.readableStudentIds(warden);
     expect(w !== 'all' && w.has(s1) && !w.has(s2)).toBe(true);
@@ -291,7 +291,7 @@ describe('access levels (master prompt §3)', () => {
   it('My attendance: each teacher sees only their own; the principal’s office corrects with a reason', async () => {
     const S = await import('./staffAttendance');
     const principal = { ...st('staff-prin', ['principal']) };
-    await repo.saveStaff(st('staff-fac', ['faculty']));
+    await repo.saveStaff(st('staff-fac', ['teaching_staff']));
     await S.checkIn(faculty);
     await expect(S.checkIn(faculty)).rejects.toThrow('already checked in');
     const mine = await S.myAttendance(faculty, new Date().toISOString().slice(0, 7));
@@ -334,7 +334,9 @@ describe('homework submissions', () => {
     const b = (await import('./common'));
     const batch = await b.batchOf(s1);
     expect(batch).toBeTruthy();
-    await B.setHomework(coordinator, { batchId: batch!.id, subject: 'Physics', title: 'Kinematics sheet', details: null, dueOn: '2099-01-01' });
+    // the Academic Coordinator no longer sets homework (Dec 2026); the subject teacher does
+    await expect(B.setHomework(coordinator, { batchId: batch!.id, subject: 'Physics', title: 'x', details: null, dueOn: '2099-01-01' })).rejects.toThrow('permission');
+    await B.setHomework(faculty, { batchId: batch!.id, subject: 'Physics', title: 'Kinematics sheet', details: null, dueOn: '2099-01-01' });
     const hw = (await B.homeworkForBatch(batch!.id, today)).open.find((h) => h.title === 'Kinematics sheet')!;
     await expect(B.submitHomework(s1, 'some-other-batch', { homeworkId: hw.id, answer: 'done', linkUrl: null })).rejects.toThrow('not for your batch');
     expect(await B.submitHomework(s1, batch!.id, { homeworkId: hw.id, answer: 'Answers on page 3', linkUrl: null })).toBe('Submitted.');
@@ -344,8 +346,8 @@ describe('homework submissions', () => {
     const view = await B.submissionsForHomework(coordinator, hw.id);
     const row = view.roster.find((r) => r.studentId === s1)!;
     expect(row.sub?.status).toBe('submitted');
-    await expect(B.submissionsForHomework(st('staff-outsider', ['faculty']), hw.id)).rejects.toThrow();
-    await expect(B.reviewSubmission(st('staff-outsider', ['faculty']), row.sub!.id, { grade: 'A', feedback: null })).rejects.toThrow();
+    await expect(B.submissionsForHomework(st('staff-outsider', ['teaching_staff']), hw.id)).rejects.toThrow();
+    await expect(B.reviewSubmission(st('staff-outsider', ['teaching_staff']), row.sub!.id, { grade: 'A', feedback: null })).rejects.toThrow();
     await B.reviewSubmission(coordinator, row.sub!.id, { grade: 'A', feedback: 'Good work' });
     expect((await B.submissionsForStudent(s1)).get(hw.id)?.status).toBe('reviewed');
     await expect(B.submitHomework(s1, batch!.id, { homeworkId: hw.id, answer: 'again', linkUrl: null })).rejects.toThrow('already reviewed');

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { RecordStore } from '../records/types';
 import { DEFAULT_RULES, LOCKED_GRANTS, PERMISSIONS, type Matrix, type Permission } from './permissions';
-import { ROLE_LABELS, ROLES, type Role } from './types';
+import { normalizeRoles, ROLE_LABELS, ROLES, type Role } from './types';
 
 /**
  * The editable permission matrix and custom roles (§9A.1 "admin console to create custom roles and edit
@@ -28,7 +28,20 @@ const storedSchema = z.object({
   grants: z.record(z.array(z.string())),
   customRoles: z.array(z.object({ key: roleKey, label: z.string().trim().min(2).max(60), description: z.string().trim().max(200).nullable() })).max(40),
   updatedBy: z.string().nullable(),
+  /** 2 = includes the Dec 2026 role clean-up (see ROLE_CLEANUP_2026_12) */
+  version: z.number().int().optional(),
 });
+
+/**
+ * Dec 2026 role clean-up, applied once to a matrix saved before it: the Academic Coordinator / Exam Cell no longer
+ * has sports, speaker sessions or homework, and Teaching Staff (ex class teachers) no longer see sports. After the
+ * next save the matrix is version 2 and the Super Admin's own choices are kept as they are.
+ */
+const MATRIX_VERSION = 2;
+const ROLE_CLEANUP_2026_12: { role: Role; perms: Permission[] }[] = [
+  { role: 'academic_coordinator', perms: ['sports.view', 'sessions.manage', 'homework.assign'] },
+  { role: 'teaching_staff', perms: ['sports.view'] },
+];
 
 export class RbacError extends Error {}
 
@@ -45,7 +58,9 @@ export async function loadRbac(store: RecordStore): Promise<RbacConfig> {
   const parsed = r ? storedSchema.safeParse(r.data) : null;
   if (!parsed?.success) return { matrix: DEFAULT_RULES as Matrix, customRoles: [], updatedBy: null, updatedAt: null };
   const known = new Set<string>([...ROLES, ...parsed.data.customRoles.map((c) => c.key)]);
-  const matrix = Object.fromEntries(PERMISSIONS.map((p) => [p, (parsed.data.grants[p] ?? (DEFAULT_RULES[p] as string[])).filter((x) => known.has(x))])) as Matrix;
+  // a matrix saved before Dec 2026 names faculty / class_teacher: those grants now belong to Teaching Staff
+  const matrix = Object.fromEntries(PERMISSIONS.map((p) => [p, normalizeRoles(parsed.data.grants[p] ?? (DEFAULT_RULES[p] as string[])).filter((x) => known.has(x))])) as Matrix;
+  if ((parsed.data.version ?? 1) < MATRIX_VERSION) for (const { role, perms } of ROLE_CLEANUP_2026_12) for (const p of perms) matrix[p] = (matrix[p] as Role[]).filter((r) => r !== role);
   for (const c of parsed.data.customRoles) ROLE_LABELS[c.key] = c.label;
   return { matrix: withLocks(matrix), customRoles: parsed.data.customRoles as CustomRole[], updatedBy: parsed.data.updatedBy, updatedAt: r!.updatedAt };
 }
@@ -63,7 +78,7 @@ export async function saveRbac(store: RecordStore, actor: { id: string; perms?: 
   const known = new Set<string>([...ROLES, ...keys]);
   const grants = Object.fromEntries(PERMISSIONS.map((p) => [p, [...new Set((next.grants[p] ?? []).filter((r) => known.has(r)))]]));
   const matrix = withLocks(grants as Matrix);
-  await store.put(SETTINGS, { id: RBAC_ID, k1: 'rbac', k2: null, data: { grants: matrix, customRoles: roles.data, updatedBy: actor.id } });
+  await store.put(SETTINGS, { id: RBAC_ID, k1: 'rbac', k2: null, data: { grants: matrix, customRoles: roles.data, updatedBy: actor.id, version: MATRIX_VERSION } });
   for (const c of roles.data) ROLE_LABELS[c.key] = c.label;
   return { matrix, customRoles: roles.data as CustomRole[] };
 }
@@ -123,6 +138,9 @@ export const PERMISSION_INFO: Record<Permission, { module: string; label: string
   'wellbeing.view': { module: 'Mentoring', label: 'Wellbeing check-ins' },
   'sports.manage': { module: 'Student life', label: 'Manage sports: houses, fixtures, results, attendance' },
   'sports.view': { module: 'Student life', label: 'View sports participation and results' },
+  'sessions.view': { module: 'Student life', label: 'See speaker sessions (read-only)' },
+  'syllabus.mark': { module: 'Academics', label: 'Mark syllabus topics as taught (own batches)' },
+  'practice.view': { module: 'Academics', label: 'Open the Practice screen' },
   'sessions.manage': { module: 'Student life', label: 'Speaker sessions: schedule, attendance, reports' },
   'wellbeing.counsel': { module: 'Student life', label: 'Counsellor: private check-ins, notes, bookings, anonymous questions' },
   'wellbeing.trends': { module: 'Student life', label: 'Anonymous wellbeing trends and safety alerts' },

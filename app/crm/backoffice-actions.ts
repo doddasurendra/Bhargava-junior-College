@@ -71,7 +71,7 @@ export const setHomeworkAction = async (_: ActionState, fd: FormData) => {
 
 export const decideStudentLeaveAction = async (_: ActionState, fd: FormData) => {
   const user = await requireStaff();
-  return run(() => B.decideStudentLeave(user, req(fd, 'id', 'Application'), fd.get('decision') === 'approve', s(fd, 'note')), ['/crm/homework']);
+  return run(() => B.decideStudentLeave(user, req(fd, 'id', 'Application'), fd.get('decision') === 'approve', s(fd, 'note')), ['/crm/homework', '/crm/class-teacher']);
 };
 
 export const reviewSubmissionAction = async (_: ActionState, fd: FormData) => {

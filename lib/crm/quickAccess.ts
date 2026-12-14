@@ -6,6 +6,10 @@ import type { NavItem } from './navItems';
  */
 const PRIORITY: [href: string, help: string][] = [
   ['/crm/academics/my-classes', 'Take attendance and enter marks'],
+  ['/crm/academics/my-classes/attendance', 'Take attendance for your sections'],
+  ['/crm/academics/my-classes/marks', 'Enter marks and see results'],
+  ['/crm/academics/my-classes/doubts', 'Answer your subjects’ doubts'],
+  ['/crm/class-teacher', 'Your section: shortage list and leave approvals'],
   ['/crm/leads', 'Call, follow up and move enquiries forward'],
   ['/crm/visits', 'Today’s campus visits'],
   ['/crm/front-desk', 'Walk-ins, visitors and gate passes'],

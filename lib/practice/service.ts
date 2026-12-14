@@ -80,7 +80,7 @@ export async function reportsForStudent(studentId: string) {
 
 /** Teacher / head view for one batch: per-student analytics, misconceptions, chapters, program, lessons. */
 export async function teacherPractice(user: Staff, batchId: string | null, today = todayIST()) {
-  need(can(user, 'homework.assign') || can(user, 'academics.view'));
+  need(can(user, 'practice.view'));
   const batches = can(user, 'academics.view') ? (await allBatches()).filter((b) => b.data.active) : await homeworkBatches(user);
   const batch = batches.find((b) => b.id === batchId) ?? batches[0] ?? null;
   if (!batch) return { batches, batch: null };

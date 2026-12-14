@@ -68,7 +68,7 @@ describe('practice: student → teacher → parent', () => {
     await P.setGoal(s1, { questions: 10, accuracy: 70 }, today);
     expect((await P.studentPractice(s1, today)).goal).toMatchObject({ questions: 10, done: 2 });
 
-    const teacher = staff('staff-ct', 'class_teacher');
+    const teacher = staff('staff-ct', 'teaching_staff');
     const view = await P.teacherPractice(teacher, batch.id, today);
     expect(view.misconceptions![0]).toMatchObject({ chapter: 'Kinematics', misconception: q.misconceptions[wrong], names: ['Asha', 'Ravi'] });
 
@@ -83,7 +83,7 @@ describe('practice: student → teacher → parent', () => {
     expect((await P.teacherPractice(teacher, batch.id, today)).lessonProgress).toBe(100);
 
     // A teacher of another batch can't act on this one.
-    await expect(P.assignSet(staff('staff-other', 'faculty'), { batchId: batch.id, subject: 'Physics', chapter: 'Kinematics', difficulty: 'easy', count: 5 }, today)).rejects.toThrow(/don’t teach/);
+    await expect(P.assignSet(staff('staff-other', 'teaching_staff'), { batchId: batch.id, subject: 'Physics', chapter: 'Kinematics', difficulty: 'easy', count: 5 }, today)).rejects.toThrow(/don’t teach/);
 
     // One-click parent report.
     await P.shareWithParent(teacher, s1, today);

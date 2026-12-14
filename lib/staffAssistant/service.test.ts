@@ -73,7 +73,7 @@ describe('staff AI assistant (§8.2)', () => {
     expect(coord.profile.fees).toBeNull();
 
     // Faculty see only their own batches: this student is in none of theirs.
-    expect(await svc.ask(staff('staff-fac', 'faculty'), 'BJC-2027-JEE-0001')).toMatchObject({ kind: 'none' });
+    expect(await svc.ask(staff('staff-fac', 'teaching_staff'), 'BJC-2027-JEE-0001')).toMatchObject({ kind: 'none' });
 
     // Roles outside the list can't use it at all.
     await expect(svc.ask(staff('staff-fd', 'front_desk'), 'BJC-2027-JEE-0001')).rejects.toThrow(/can’t use/);

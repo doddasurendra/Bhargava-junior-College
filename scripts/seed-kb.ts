@@ -53,7 +53,7 @@ const PRINCIPAL = by('principal');
 const COORD = by('academic_coordinator');
 const OFFICE = by('admin_office');
 const CONTENT = by('data_executive');
-const FACULTY = by('faculty');
+const FACULTY = staffIds.find((s: Any) => s.roles.some((r: string) => ['teaching_staff', 'faculty', 'class_teacher'].includes(r)))?.id ?? by('teaching_staff');
 
 function rec(collection: string, id: string, data: Any, k1: string | null, k2: string | null, createdAt = iso(20), updatedAt = createdAt) {
   (db.records[collection] ??= []).push({ id, collection, k1, k2, data, createdAt, updatedAt });

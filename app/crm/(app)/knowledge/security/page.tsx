@@ -21,7 +21,7 @@ export default async function SecurityPage() {
   if (!can(user, 'kb.approve') && !can(user, 'kb.admin')) return <Panel title="Security & governance"><p className="text-sm text-muted">Approvers and admins only.</p></Panel>;
   const lang = getLang();
   const [settings, staff, articles, files] = await Promise.all([getSettings(), getCrmRepo().listStaff(), kbArticles.list(getRecordStore()), kbFiles.list(getRecordStore())]);
-  const teachers = staff.filter((s) => s.roles.some((r) => ['faculty', 'class_teacher', 'academic_coordinator'].includes(r)));
+  const teachers = staff.filter((s) => s.roles.some((r) => ['teaching_staff', 'academic_coordinator'].includes(r)));
   const count = (k: string) => [...articles, ...files].filter((r) => r.data.sensitivity === k).length;
   return (
     <div className="space-y-5">

@@ -24,7 +24,7 @@ export function buildKnowledge(c: Content): string {
   lines.push(`Office hours: ${college.hours.map((h) => `${h.days} ${h.time}`).join('; ')}.`);
   lines.push(`Leadership: ${college.leader.name}, ${college.leader.credentials}. Average faculty experience ${college.facultyAvgExperience}.`);
   lines.push(`Batches have at most ${college.maxBatchSize} students. One mentor for every ${college.mentorRatio} students, with a weekly one-to-one; monthly stress check-in and an on-campus counsellor.`);
-  lines.push(`Parents get a weekly WhatsApp report every Sunday (attendance, test trend, mentor's note). Parents can book PTMs and message the class teacher in the app.`);
+  lines.push(`Parents get a weekly WhatsApp report every Sunday (attendance, test trend, mentor's note). Parents can book PTMs in the app; for any query they call the admin office on +91 81432 37575.`);
 
   lines.push('\n## Programs');
   for (const p of programs) {

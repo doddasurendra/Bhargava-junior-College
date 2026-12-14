@@ -16,11 +16,11 @@ const TONE = { not_started: 'text-muted', in_progress: 'text-gold-700 dark:text-
 
 export default async function SyllabusPage({ searchParams }: { searchParams: { batch?: string } }) {
   const user = await requireStaff();
-  if (!can(user, 'homework.assign') && !can(user, 'academics.view')) return <Panel title="Syllabus"><p className="text-sm text-muted">Your role doesn’t use the syllabus tracker.</p></Panel>;
+  if (!can(user, 'syllabus.mark') && !can(user, 'academics.view')) return <Panel title="Syllabus"><p className="text-sm text-muted">Your role doesn’t use the syllabus tracker.</p></Panel>;
   const batches = await syllabusBatches(user);
   const batch = batches.find((b) => b.id === searchParams.batch) ?? batches[0] ?? null;
   const data = batch ? await syllabusFor(batch) : null;
-  const editable = batch ? can(user, 'homework.assign') && (await canTeachBatch(user, batch.id)) : false;
+  const editable = batch ? can(user, 'syllabus.mark') && (await canTeachBatch(user, batch.id)) : false;
 
   return (
     <div className="max-w-5xl space-y-5">

@@ -21,7 +21,7 @@ export type Viewer =
   | { kind: 'staff'; user: Staff; subjectHeadOf?: string[] };
 
 const STAFF_BASE: Level[] = ['public', 'student', 'parent'];
-const TEACHING: Role[] = ['faculty', 'class_teacher', 'academic_coordinator', 'sports_coach', 'student_counsellor', 'hostel_warden'];
+const TEACHING: Role[] = ['teaching_staff', 'academic_coordinator', 'sports_coach', 'student_counsellor', 'hostel_warden'];
 const ADMISSIONS: Role[] = ['admission_manager', 'admission_counsellor', 'telecaller', 'front_desk', 'admission_office', 'data_executive'];
 
 /** The levels one role may read. */

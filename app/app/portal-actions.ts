@@ -9,7 +9,8 @@ import { FEES_PARENT_ONLY, loginWithCollegeId, recordConsent, requireAppUser, re
 import { askDoubt, startAttempt, submitAttempt } from '@/lib/school/academics';
 import { submitHomework } from '@/lib/school/backoffice';
 import { batchOf, SchoolError } from '@/lib/school/common';
-import { bookPtm, sendParentMessage } from '@/lib/school/mentoring';
+import { PARENT_CONTACT_LINE } from '@/lib/app/parentAccess';
+import { bookPtm } from '@/lib/school/mentoring';
 import { addComplaint, parentDecideOutpass, requestOutpass } from '@/lib/school/operations';
 import { createOrder, paymentsConfigured, publicKeyId, verifyCheckoutSignature } from '@/lib/payments';
 import { duesForStudent } from '@/lib/school/accounts';
@@ -155,13 +156,11 @@ export const bookPtmAction = async (_: AppState, fd: FormData): Promise<AppState
     return 'Booked. See you then.';
   }, ['/app/ptm']);
 
-export const messageTeacherAction = async (_: AppState, fd: FormData): Promise<AppState> =>
+/** Parents no longer message teachers from the app (Dec 2026): they call the admin office instead. */
+export const messageTeacherAction = async (_: AppState, _fd: FormData): Promise<AppState> =>
   run(async () => {
-    const { u, p } = await requireParent();
-    const text = s(fd, 'text');
-    if (!text) throw new SchoolError('Write a message.');
-    await sendParentMessage(u.phone, p.studentId, text.slice(0, 2000));
-    return 'Sent.';
+    await requireParent();
+    throw new SchoolError(PARENT_CONTACT_LINE);
   }, ['/app/messages']);
 
 /** Starts a Razorpay checkout for the next instalment (or a chosen amount up to what is due). */

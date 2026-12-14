@@ -6,17 +6,22 @@ import { exportsFor } from '../school/exports';
 import { BLOCK_KEYS, canEditBlock } from '../cms/blocks';
 import { centresFor, hubNav } from '../kb/nav';
 import type { Viewer } from '../kb/access';
+import { isBlockedFor } from './roleRoutes';
 
 /**
  * The staff portal menu. Every item, its condition and its destination are exactly what the CRM layout always
  * showed (lib/crm/navItems.test.ts checks all 19 roles against the saved list); only `group` is new, so the
  * sidebar can fold related items together.
  */
-export type NavGroup = 'home' | 'admissions' | 'academics' | 'campus' | 'office' | 'comms' | 'me' | 'admin';
+export type NavGroup = 'home' | 'teaching' | 'mystudents' | 'self' | 'admissions' | 'academics' | 'campus' | 'office' | 'comms' | 'me' | 'admin';
 export type NavItem = { href: string; label: string; group: NavGroup; sub?: boolean; badge?: number };
 
 export const NAV_GROUPS: { key: NavGroup; label: string; icon: string }[] = [
   { key: 'home', label: 'Overview', icon: 'home' },
+  // Teaching Staff only (one role for Faculty / Class Teacher / Mentor)
+  { key: 'teaching', label: 'Teaching', icon: 'book' },
+  { key: 'mystudents', label: 'My Students', icon: 'users' },
+  { key: 'self', label: 'Me', icon: 'user' },
   { key: 'admissions', label: 'Admissions', icon: 'users' },
   { key: 'academics', label: 'Students & academics', icon: 'book' },
   { key: 'campus', label: 'Campus life', icon: 'campus' },
@@ -26,7 +31,45 @@ export const NAV_GROUPS: { key: NavGroup; label: string; icon: string }[] = [
   { key: 'admin', label: 'Administration', icon: 'shield' },
 ];
 
-export function crmNavItems(user: Staff, o: { inbox: { waiting: number; unreadMine: number }; kbViewer: Viewer }): NavItem[] {
+/** What a teacher is responsible for: drives the "My Mentees" and "Class Teacher" menu items. */
+export type TeachingDuties = { mentees: number; classTeacherOf: number };
+
+/**
+ * Teaching Staff (Faculty / Class Teacher / Mentor) get one clean menu: Teaching · My Students · Me. No role
+ * switching between the three; mentee and class-teacher items appear only for teachers who have them.
+ */
+function teachingNav(user: Staff, duties: TeachingDuties): NavItem[] {
+  const i = (group: NavGroup, href: string, label: string): NavItem => ({ group, href, label });
+  return [
+    i('teaching', '/crm/academics/my-classes', 'My Dashboard'),
+    i('teaching', '/crm/academics/my-classes/timetable', 'My Classes & Timetable'),
+    ...(can(user, 'attendance.mark') ? [i('teaching', '/crm/academics/my-classes/attendance', 'Attendance')] : []),
+    ...(can(user, 'tests.manage') ? [i('teaching', '/crm/academics/my-classes/marks', 'Marks & Exams')] : []),
+    ...(can(user, 'syllabus.mark') ? [i('teaching', '/crm/syllabus', 'Syllabus coverage')] : []),
+    ...(can(user, 'doubts.answer') ? [i('teaching', '/crm/academics/my-classes/doubts', 'Doubts')] : []),
+    ...(can(user, 'homework.assign') ? [i('teaching', '/crm/homework', 'Homework')] : []),
+    ...(can(user, 'practice.view') ? [i('teaching', '/crm/practice', 'Practice')] : []),
+    ...(can(user, 'ob.teach') ? [i('teaching', '/crm/openbook', 'Open Book')] : []),
+    ...(can(user, 'students.view') ? [i('mystudents', '/crm/students', 'Student 360')] : []),
+    ...(duties.mentees > 0 && can(user, 'mentor.notes') ? [i('mystudents', '/crm/mentor', 'My Mentees')] : []),
+    ...(duties.classTeacherOf > 0 ? [i('mystudents', '/crm/class-teacher', 'Class Teacher')] : []),
+    ...(exportsFor(user).length ? [i('mystudents', '/crm/exports', 'Export my sections')] : []),
+    i('self', '/crm/notices', 'Notices'),
+    i('self', '/crm/events', 'Events calendar'),
+    ...(can(user, 'leave.request') ? [i('self', '/crm/leave', 'Leave')] : []),
+    i('self', '/crm/me', 'My Profile'),
+    i('self', '/crm/my-attendance', 'My attendance'),
+    ...(can(user, 'kb.view') ? [i('self', '/crm/knowledge', 'Knowledge Hub')] : []),
+    ...(canUseAssistant(user) ? [i('self', '/crm/college-assistant', 'College assistant')] : []),
+  ];
+}
+
+export function crmNavItems(user: Staff, o: { inbox: { waiting: number; unreadMine: number }; kbViewer: Viewer; duties?: TeachingDuties }): NavItem[] {
+  if (user.roles[0] === 'teaching_staff') return teachingNav(user, o.duties ?? { mentees: 0, classTeacherOf: 0 });
+  return allNav(user, o).filter((n) => !isBlockedFor(user.roles[0], n.href));
+}
+
+function allNav(user: Staff, o: { inbox: { waiting: number; unreadMine: number }; kbViewer: Viewer }): NavItem[] {
   const admissions = can(user, 'lead.call') || can(user, 'lead.viewAll') || can(user, 'visit.view');
   const home = homeFor(user.roles[0]);
   const waiting = o.inbox.waiting + o.inbox.unreadMine;
@@ -49,23 +92,25 @@ export function crmNavItems(user: Staff, o: { inbox: { waiting: number; unreadMi
     ...(can(user, 'academics.manage') ? [i('academics', '/crm/academics', 'Batches & timetable')] : []),
     ...(can(user, 'attendance.mark') && !can(user, 'academics.manage') ? [i('academics', '/crm/academics/my-classes', 'My classes')] : []),
     ...(can(user, 'mentor.notes') ? [i('academics', '/crm/mentor', 'Mentoring')] : []),
-    ...(can(user, 'students.view') ? [i('academics', '/crm/students', ['faculty', 'class_teacher', 'academic_coordinator'].includes(user.roles[0]) ? 'Student 360' : 'Students')] : []),
+    ...(can(user, 'students.view') ? [i('academics', '/crm/students', user.roles[0] === 'academic_coordinator' ? 'Student 360' : 'Students')] : []),
     ...(can(user, 'alumni.manage') ? [i('campus', '/crm/alumni', 'Alumni')] : []),
     ...(can(user, 'hostel.view') ? [i('campus', '/crm/hostel', 'Hostel')] : []),
     ...(can(user, 'transport.view') ? [i('campus', '/crm/transport', 'Transport')] : []),
     ...(can(user, 'homework.assign') ? [i('academics', '/crm/homework', 'Homework')] : []),
-    ...(can(user, 'homework.assign') || can(user, 'academics.view') ? [i('academics', '/crm/practice', 'Practice')] : []),
+    ...(can(user, 'practice.view') ? [i('academics', '/crm/practice', 'Practice')] : []),
     ...(can(user, 'homework.assign') || can(user, 'academics.view') ? [i('academics', '/crm/syllabus', 'Syllabus')] : []),
     ...(can(user, 'library.manage') ? [i('academics', '/crm/library', 'Library')] : []),
     ...(can(user, 'sports.manage') || can(user, 'sports.view') ? [i('campus', '/crm/sports', 'Sports'), i('campus', '/crm/activities', 'Yoga & wellness')] : []),
-    ...(can(user, 'sessions.manage') || can(user, 'academics.view') ? [i('campus', '/crm/sessions', 'Speaker sessions')] : []),
+    ...(can(user, 'sessions.manage') || can(user, 'sessions.view') ? [i('campus', '/crm/sessions', 'Speaker sessions')] : []),
     ...(can(user, 'wellbeing.counsel') || can(user, 'wellbeing.trends') ? [i('campus', '/crm/wellbeing', can(user, 'wellbeing.counsel') ? 'Counsellor dashboard' : 'Wellbeing trends')] : []),
     ...(can(user, 'ob.teach') ? [i('academics', '/crm/openbook', '📘 Open Book')] : []),
     ...(can(user, 'ob.teach') ? [i('academics', '/crm/exams', 'Closed-book exams')] : []),
     ...(can(user, 'openbook.manage') ? [i('academics', '/crm/open-book', 'Open-book')] : []),
     i('comms', '/crm/notices', 'Notices'),
     i('comms', '/crm/events', 'Events calendar'),
-    ...(exportsFor(user).length ? [i('office', '/crm/exports', 'Reports & exports')] : []),
+    ...(exportsFor(user).length
+      ? [user.roles[0] === 'academic_coordinator' ? i('academics', '/crm/exports', 'Attendance & student reports') : i('office', '/crm/exports', 'Reports & exports')]
+      : []),
     ...(can(user, 'leave.request') || can(user, 'leave.approve') ? [i('me', '/crm/leave', 'Leave')] : []),
     ...(isDeveloper(user) ? [] : [i('me', '/crm/me', 'My profile'), i('me', '/crm/my-attendance', 'My attendance')]),
     ...(can(user, 'staff.records') ? [i('admin', '/crm/staff-directory', 'Staff records')] : []),

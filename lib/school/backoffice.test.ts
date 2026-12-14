@@ -57,7 +57,7 @@ describe('back office: library, events, homework, exports', () => {
     const sid = students[0].id;
 
     // library
-    await expect(B.addBook(staff('staff-fac', 'faculty'), { title: 'X', author: null, subject: null, isbn: null, shelf: null, copies: 1 })).rejects.toThrow(/permission/);
+    await expect(B.addBook(staff('staff-fac', 'teaching_staff'), { title: 'X', author: null, subject: null, isbn: null, shelf: null, copies: 1 })).rejects.toThrow(/permission/);
     await B.addBook(admin, { title: 'NCERT Biology XI', author: 'NCERT', subject: 'Biology', isbn: null, shelf: 'B2', copies: 1 });
     const bookId = (await B.libraryOverview(admin)).books[0].id;
     await B.issueBook(admin, bookId, sid, '2026-11-01');
@@ -70,7 +70,7 @@ describe('back office: library, events, homework, exports', () => {
     expect((await B.libraryOverview(admin)).books[0].available).toBe(1);
 
     // events
-    await expect(B.addEvent(staff('staff-fac', 'faculty'), { title: 'PTM', date: '2030-01-10', endDate: null, kind: 'ptm', audience: 'parents', location: null, note: null })).rejects.toThrow(/permission/);
+    await expect(B.addEvent(staff('staff-fac', 'teaching_staff'), { title: 'PTM', date: '2030-01-10', endDate: null, kind: 'ptm', audience: 'parents', location: null, note: null })).rejects.toThrow(/permission/);
     await expect(B.addEvent(admin, { title: 'Exams', date: '2030-01-10', endDate: '2030-01-05', kind: 'exam', audience: 'all', location: null, note: null })).rejects.toThrow(/before the start/);
     await B.addEvent(admin, { title: 'Sankranti holidays', date: '2030-01-13', endDate: '2030-01-16', kind: 'holiday', audience: 'all', location: null, note: null });
     expect((await B.listEvents('2030-01-14')).upcoming.map((e) => e.title)).toEqual(['Sankranti holidays']);
@@ -82,7 +82,7 @@ describe('back office: library, events, homework, exports', () => {
     expect(await B.homeworkForBatch(null)).toEqual({ open: [], past: [] });
 
     // homework: a teacher with no batch can't set it; heads can
-    await expect(B.setHomework(staff('staff-fac', 'faculty'), { batchId: 'b-none', subject: 'Physics', title: 'DPP 1', details: null, dueOn: '2030-01-01' })).rejects.toThrow(/don’t teach/);
+    await expect(B.setHomework(staff('staff-fac', 'teaching_staff'), { batchId: 'b-none', subject: 'Physics', title: 'DPP 1', details: null, dueOn: '2030-01-01' })).rejects.toThrow(/don’t teach/);
 
     // student leave: parent applies, staff who see the student decide once
     await expect(B.applyStudentLeave(sid, '+919555500001', { from: '2030-02-05', to: '2030-02-03', reason: 'Family function' }, '2030-02-01')).rejects.toThrow(/before the start/);
@@ -90,7 +90,7 @@ describe('back office: library, events, homework, exports', () => {
     const principal = staff('staff-principal', 'principal');
     const [app1] = await B.leaveQueue(principal);
     expect(app1).toMatchObject({ status: 'pending', reason: 'Family function' });
-    await expect(B.decideStudentLeave(staff('staff-fac', 'faculty'), app1.id, true, null)).rejects.toThrow(/not found/); // not their student
+    await expect(B.decideStudentLeave(staff('staff-fac', 'teaching_staff'), app1.id, true, null)).rejects.toThrow(/not found/); // not their student
     await B.decideStudentLeave(principal, app1.id, true, 'OK');
     await expect(B.decideStudentLeave(principal, app1.id, false, null)).rejects.toThrow(/already/);
     expect((await B.leaveForStudent(sid))[0]).toMatchObject({ status: 'approved', note: 'OK' });

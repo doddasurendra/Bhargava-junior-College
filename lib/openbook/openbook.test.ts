@@ -220,7 +220,7 @@ describe('Open Book with real record-store operations (file store)', () => {
     const a = await C.answer(student('s2'), id, 'Because sin 2θ is largest when 2θ = 90°.');
     await C.accept('s1', id, a.id);
     await expect(C.accept('s2', id, a.id)).rejects.toThrow(/Only the person/);
-    await C.verify(staff('t1', 'faculty') as never, a.id);
+    await C.verify(staff('t1', 'teaching_staff') as never, a.id);
     const t = await C.thread(id);
     expect(t?.thread.acceptedId).toBe(a.id);
     expect(t?.answers[0].verifiedBy).toBe('t1');
@@ -228,7 +228,7 @@ describe('Open Book with real record-store operations (file store)', () => {
     for (const r of ['r1', 'r2']) expect((await C.report(r, a.id, 'spam')).hidden).toBe(false);
     expect((await C.report('r3', a.id, 'spam')).hidden).toBe(true);
     expect((await C.thread(id))?.answers.length).toBe(1); // only the staff answer left visible
-    await C.moderate(staff('t1', 'faculty') as never, a.id, 'restore', null);
+    await C.moderate(staff('t1', 'teaching_staff') as never, a.id, 'restore', null);
     expect((await C.thread(id))?.answers.length).toBe(2);
     await expect(C.verify(staff('acc', 'accounts') as never, a.id)).rejects.toThrow(/permission/);
     expect((await C.similarThreads('range maximum 45 degrees', 'Physics'))[0]?.id).toBe(id);

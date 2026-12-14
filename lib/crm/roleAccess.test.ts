@@ -26,7 +26,7 @@ const CASES: { role: Role; must: Permission[]; never: Permission[] }[] = [
   { role: 'data_executive', must: ['lead.import', 'marketing.spend', 'notices.publish', 'events.manage', 'sessions.manage'], never: [...HR, ...MONEY, 'students.view', ...PRIVATE_STUDENT] },
   { role: 'sports_coach', must: ['sports.manage'], never: [...HR, ...MONEY, 'students.view', 'lead.viewAll', ...PRIVATE_STUDENT] },
   { role: 'student_counsellor', must: ['wellbeing.counsel', 'wellbeing.helplines'], never: [...HR, ...MONEY, 'lead.viewAll', 'mentor.notes'] },
-  { role: 'faculty', must: ['attendance.mark', 'tests.manage', 'students.view', 'leave.request'], never: [...HR, ...MONEY, 'results.publish', 'leave.approve', 'wellbeing.counsel'] },
+  { role: 'teaching_staff', must: ['attendance.mark', 'tests.manage', 'students.view', 'leave.request', 'mentor.notes', 'syllabus.mark', 'doubts.answer', 'ptm.manage'], never: [...HR, ...MONEY, 'results.publish', 'leave.approve', 'wellbeing.counsel', 'lead.viewAll', 'lead.call', 'inbox.reply', 'whatsapp.setup', 'marketing.spend', 'lead.import', 'hostel.manage', 'transport.manage', 'library.manage', 'events.manage', 'alumni.manage', 'dashboard.view', 'sports.view'] },
 ];
 
 describe('admission and office roles (master prompt §9–10)', () => {
@@ -52,7 +52,7 @@ describe('leadership: institution-wide read access (master prompt §3 level 1)',
     }
   });
   it('teachers and other departments do not get hostel/transport views', () => {
-    for (const r of ['faculty', 'class_teacher', 'accounts', 'telecaller', 'sports_coach'] as Role[]) expect(lacks(r, ['hostel.view', 'transport.view', 'security.view'])).toEqual([]);
+    for (const r of ['teaching_staff', 'accounts', 'telecaller', 'sports_coach'] as Role[]) expect(lacks(r, ['hostel.view', 'transport.view', 'security.view'])).toEqual([]);
     expect(lacks('hostel_warden', ['transport.view'])).toEqual([]);
     expect(lacks('transport_incharge', ['hostel.view'])).toEqual([]);
   });

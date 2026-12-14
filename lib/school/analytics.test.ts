@@ -13,7 +13,7 @@ let A: typeof import('./academics');
 let C: typeof import('../records/collections');
 let store: () => import('../records/types').RecordStore;
 const head = { id: 'staff-ac', fullName: 'Coordinator', email: null, phone: null, roles: ['academic_coordinator' as const], active: true };
-const teacher = { id: 'staff-fac', fullName: 'Physics Teacher', email: null, phone: null, roles: ['faculty' as const], active: true };
+const teacher = { id: 'staff-fac', fullName: 'Physics Teacher', email: null, phone: null, roles: ['teaching_staff' as const], active: true };
 let batchId = '';
 const S = ['s1', 's2', 's3'];
 

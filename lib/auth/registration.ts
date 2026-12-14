@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ROLE_LABELS, ROLES, type CrmRepo, type Role, type Staff } from '../crm/types';
+import { normalizeRoles, ROLE_LABELS, ROLES, type CrmRepo, type Role, type Staff } from '../crm/types';
 import { normalizeIndianMobile } from '../phone';
 import { DEPARTMENTS, SELF_REGISTER_ROLES, staffProfiles, staffRegistrations } from '../records/collections';
 import type { RecordStore } from '../records/types';
@@ -31,7 +31,7 @@ export const registrationSchema = z
     }),
     department: z.enum(DEPARTMENTS, { errorMap: () => ({ message: 'Choose your department.' }) }),
     designation: z.string().trim().min(2, 'Enter your designation.').max(60),
-    requestedRole: z.enum(SELF_REGISTER_ROLES, { errorMap: () => ({ message: 'Choose the account you need.' }) }),
+    requestedRole: z.preprocess((v) => (v === 'faculty' || v === 'class_teacher' ? 'teaching_staff' : v), z.enum(SELF_REGISTER_ROLES, { errorMap: () => ({ message: 'Choose the account you need.' }) })),
     password: z.string().max(200),
     confirm: z.string().max(200),
   })
@@ -80,7 +80,7 @@ export function createRegistration({ records, store, identity, repo }: { records
       if (!canApprove(actor)) throw new AuthError('Only a Super Admin can approve staff accounts.');
       const r = await staffRegistrations.get(records, id);
       if (!r || r.data.status !== 'pending') throw new AuthError('This request has already been decided.');
-      const clean = [...new Set(roles)].filter((x): x is Role => (ROLES as readonly string[]).includes(x));
+      const clean = normalizeRoles(roles).filter((x): x is Role => (ROLES as readonly string[]).includes(x));
       if (clean.length === 0) throw new AuthError('Pick at least one role.');
       if (clean.some((x) => PRIVILEGED.includes(x)) && !actor.roles.includes('developer')) throw new AuthError('Leadership, Super Admin and Developer roles are given from Staff accounts, not from a registration request.');
       if (await store.staffIdForEmail(r.data.email)) throw new AuthError('Someone already has a staff account with this email.');

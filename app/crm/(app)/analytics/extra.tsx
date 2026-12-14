@@ -109,7 +109,7 @@ async function MarketingTab({ user, from, to, q }: P) {
 /** Sports, motivation sessions, yoga & wellness. Each section shows only for roles allowed to see it; aggregates only. */
 async function LifeTab({ user, from, to }: P) {
   const sport = can(user, 'sports.view') || can(user, 'sports.manage');
-  const sess = can(user, 'sessions.manage') || can(user, 'academics.view');
+  const sess = can(user, 'sessions.manage') || can(user, 'sessions.view');
   const [sp, ss, ac] = await Promise.all([sport ? sportsReport(user, from, to) : null, sess ? sessionsAnalytics(user, from, to) : null, sport ? programReport(user, from, to) : null]);
   return (
     <>

@@ -67,11 +67,11 @@ describe('Developer role: staff administration guards', () => {
 
     await expect(admin.create(superAdmin, { fullName: 'New Dev', email: 'dev2@example.test', roles: ['developer'] }, ctx)).rejects.toThrow(/Only a Developer/);
     const second = await admin.create(dev, { fullName: 'New Dev', email: 'dev2@example.test', roles: ['developer'] }, ctx);
-    await expect(admin.update(superAdmin, second.id, { fullName: 'New Dev', roles: ['faculty'], active: true }, ctx)).rejects.toThrow(/Only a Developer/);
+    await expect(admin.update(superAdmin, second.id, { fullName: 'New Dev', roles: ['teaching_staff'], active: true }, ctx)).rejects.toThrow(/Only a Developer/);
     await expect(admin.update(superAdmin, second.id, { fullName: 'Renamed', roles: ['developer'], active: false }, ctx)).rejects.toThrow(/Only a Developer/);
     await expect(admin.update(dev, dev.id, { fullName: 'Developer', roles: ['super_admin'], active: true }, ctx)).rejects.toThrow(/own Developer role/);
     // a Developer manages staff like a Super Admin
-    const t = await admin.create(dev, { fullName: 'Teacher', email: 't@example.test', roles: ['faculty'] }, ctx);
-    expect((await admin.update(dev, t.id, { fullName: 'Teacher', roles: ['faculty', 'class_teacher'], active: true }, ctx)).roles).toEqual(['faculty', 'class_teacher']);
+    const t = await admin.create(dev, { fullName: 'Teacher', email: 't@example.test', roles: ['teaching_staff'] }, ctx);
+    expect((await admin.update(dev, t.id, { fullName: 'Teacher', roles: ['teaching_staff', 'hostel_warden'], active: true }, ctx)).roles).toEqual(['teaching_staff', 'hostel_warden']);
   });
 });

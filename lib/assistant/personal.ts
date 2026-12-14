@@ -12,6 +12,7 @@ import { homeworkForBatch, submissionsForStudent } from '../school/backoffice';
 import { batchOf } from '../school/common';
 import { attendanceSummary } from '../school/logic';
 import { teachersFor } from '../school/mentoring';
+import { PARENT_CONTACT_LINE, PARENT_CONTACT_LINE_TE } from '../app/parentAccess';
 import { resolveDate, type Context, type Lang, type PersonalIntent, type Understanding } from './nlu';
 
 /**
@@ -205,8 +206,8 @@ export async function personalAnswer(un: Understanding, viewer: Viewer, ctx: Con
           const reason = last.remarks?.[p.studentId];
           lines.push(reason
             ? L(lang, `Absent on ${day(last.date)}. Teacher's remark: “${reason}”.`, `${day(last.date)} న గైర్హాజరు. టీచర్ నోట్: “${reason}”.`)
-            : L(lang, `Absent on ${day(last.date)}. No reason was recorded by the teacher. You can message the class teacher to explain or ask for a correction.`, `${day(last.date)} న గైర్హాజరు. టీచర్ కారణం నమోదు చేయలేదు. వివరణ లేదా సవరణ కోసం క్లాస్ టీచర్‌కు మెసేజ్ చేయవచ్చు.`));
-          if (parent) links.push({ label: 'Message the class teacher', href: '/app/messages' });
+            : L(lang, `Absent on ${day(last.date)}. No reason was recorded by the teacher.${parent ? '' : ' You can tell your class teacher to explain or ask for a correction.'}`, `${day(last.date)} న గైర్హాజరు. టీచర్ కారణం నమోదు చేయలేదు.`));
+          if (parent) lines.push(L(lang, PARENT_CONTACT_LINE, PARENT_CONTACT_LINE_TE));
         }
         break;
       }
@@ -314,8 +315,8 @@ export async function personalAnswer(un: Understanding, viewer: Viewer, ctx: Con
       if (mentor) lines.push(L(lang, `Mentor: ${mentor.fullName}.`, `మెంటర్: ${mentor.fullName}.`));
       if (!count) lines.push(L(lang, 'No class teacher is assigned yet. Please call the college office.', 'క్లాస్ టీచర్ ఇంకా కేటాయించలేదు. కాలేజీ ఆఫీస్‌కు కాల్ చేయండి.'));
       if (parent) {
-        lines.push(L(lang, 'You can message them in the app (Messages) or book a parent-teacher meeting.', 'యాప్‌లో Messages ద్వారా మెసేజ్ చేయవచ్చు లేదా PTM బుక్ చేయవచ్చు.'));
-        links = [{ label: 'Messages', href: '/app/messages' }, { label: 'Book a PTM', href: '/app/ptm' }];
+        lines.push(L(lang, PARENT_CONTACT_LINE + '. You can also book a parent-teacher meeting.', PARENT_CONTACT_LINE_TE + '. PTM కూడా బుక్ చేయవచ్చు.'));
+        links = [{ label: 'Book a PTM', href: '/app/ptm' }];
       }
       break;
     }

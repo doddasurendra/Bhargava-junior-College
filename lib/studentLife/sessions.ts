@@ -103,7 +103,7 @@ export async function sessionReport(sessionId: string) {
 }
 
 export async function staffSessions(user: Staff, today = todayIST()) {
-  if (!can(user, 'sessions.manage') && !can(user, 'academics.view')) throw new SchoolError('You do not have permission to do this.');
+  if (!can(user, 'sessions.manage') && !can(user, 'sessions.view')) throw new SchoolError('You do not have permission to do this.');
   const byId = await studentsById();
   const list = await allSessions();
   return Promise.all(list.map(async (s) => ({ ...s, past: s.date < today, regs: (await regsOf(s.id)).map((r) => ({ ...r, name: r.kind === 'student' ? byId.get(r.who)?.fullName ?? 'Student' : `Parent of ${byId.get(r.studentId ?? '')?.fullName ?? 'student'}` })), report: await sessionReport(s.id) })));
@@ -156,7 +156,7 @@ export async function sendSessionReminders(today = todayIST()) {
 
 /** Analytics: sessions held in a range with attendance and ratings, by type (aggregates only). */
 export async function sessionsAnalytics(user: Staff, from: string, to: string, today = todayIST()) {
-  if (!can(user, 'sessions.manage') && !can(user, 'academics.view')) throw new SchoolError('You do not have permission to do this.');
+  if (!can(user, 'sessions.manage') && !can(user, 'sessions.view')) throw new SchoolError('You do not have permission to do this.');
   const list = (await allSessions()).filter((s) => s.date >= from && s.date <= to);
   const rows = await Promise.all(list.map(async (s) => ({ id: s.id, title: s.title, type: s.type, date: s.date, held: s.date < today, ...(await sessionReport(s.id)) })));
   const held = rows.filter((r) => r.held);

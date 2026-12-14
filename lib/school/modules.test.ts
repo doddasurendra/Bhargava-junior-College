@@ -46,7 +46,7 @@ describe('new modules', () => {
     const { batches } = await import('../records/collections');
     const batch = await batches.put(getRecordStore(), { name: 'NEET A', program: 'neet', year: 1, section: 'A', capacity: 40, classTeacherId: 'staff-ct', studentIds: [sid], active: true });
     // A faculty member who is also this batch's class teacher (like the sample V. Naresh / A. Swathi).
-    const teacher = { ...staff('staff-ct', 'faculty'), roles: ['faculty', 'class_teacher'] as never };
+    const teacher = { ...staff('staff-ct', 'teaching_staff'), roles: ['teaching_staff'] as never };
 
     // Syllabus: NEET batch studies Physics, Chemistry, Biology; coverage counts in-progress as half.
     const Sy = await import('./syllabus');
@@ -55,7 +55,7 @@ describe('new modules', () => {
     expect(Sy.coverage(['done', 'in_progress', 'not_started', 'not_started'])).toBe(38);
     await Sy.setChapterStatus(teacher, { batchId: batch.id, subject: 'Physics', chapter: 'Kinematics', status: 'done' }, '2026-11-05');
     await expect(Sy.setChapterStatus(teacher, { batchId: batch.id, subject: 'Mathematics', chapter: 'Differentiation', status: 'done' })).rejects.toThrow(/not in this batch/);
-    await expect(Sy.setChapterStatus(staff('staff-x', 'faculty'), { batchId: batch.id, subject: 'Physics', chapter: 'Kinematics', status: 'done' })).rejects.toThrow(/don’t teach/);
+    await expect(Sy.setChapterStatus(staff('staff-x', 'teaching_staff'), { batchId: batch.id, subject: 'Physics', chapter: 'Kinematics', status: 'done' })).rejects.toThrow(/don’t teach/);
     const mine = await Sy.syllabusForStudent(sid);
     expect(mine!.subjects.find((s) => s.subject === 'Physics')!.chapters.find((c) => c.chapter === 'Kinematics')!.status).toBe('done');
     expect(mine!.overall).toBeGreaterThan(0);

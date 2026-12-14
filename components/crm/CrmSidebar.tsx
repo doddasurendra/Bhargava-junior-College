@@ -54,7 +54,8 @@ export function CrmSidebar({ items, groups, brand, footer }: { items: NavItem[];
     let saved: Record<string, boolean> = {};
     try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { /* ignore */ }
     // small menus stay fully open; bigger ones open the current group (and whatever the person opened before)
-    const all = items.filter((n) => !n.sub).length <= 14;
+    // the Teaching Staff menu (Teaching · My Students · Me) is always shown as one open list
+    const all = items.filter((n) => !n.sub).length <= 14 || present.every((g) => g.key === 'teaching' || g.key === 'mystudents' || g.key === 'self');
     const next: Record<string, boolean> = {};
     for (const g of present) next[g.key] = all || g.key === active?.group || g.key === 'home' || saved[g.key] === true;
     setOpen(next);

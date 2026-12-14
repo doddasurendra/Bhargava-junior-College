@@ -73,10 +73,10 @@ const STAFF: [string, string, string[]][] = [
   ['staff-priya', 'Priya', ['telecaller']], ['staff-ramesh', 'Ramesh', ['telecaller']], ['staff-divya', 'Divya', ['telecaller']], ['staff-anil', 'Anil', ['admission_counsellor']],
   ['staff-frontdesk', 'Front Desk', ['front_desk']], ['staff-office', 'Admission Office', ['admission_office']], ['staff-accounts', 'Accounts', ['accounts']],
   ['staff-adminoffice', 'Admin Office', ['admin_office']], ['staff-kavya', 'Kavya', ['front_desk', 'admission_office']], ['staff-chairman', 'Management', ['management']],
-  ['staff-principal', 'Principal', ['principal']], ['staff-exam', 'Exam Cell', ['academic_coordinator']], ['staff-krishna', 'S. Krishna Murthy', ['faculty']],
-  ['staff-radhika', 'P. Radhika', ['faculty']], ['staff-naresh', 'V. Naresh', ['faculty', 'class_teacher', 'hostel_warden']], ['staff-swathi', 'A. Swathi', ['faculty', 'class_teacher']],
+  ['staff-principal', 'Principal', ['principal']], ['staff-exam', 'Exam Cell', ['academic_coordinator']], ['staff-krishna', 'S. Krishna Murthy', ['teaching_staff']],
+  ['staff-radhika', 'P. Radhika', ['teaching_staff']], ['staff-naresh', 'V. Naresh', ['teaching_staff', 'hostel_warden']], ['staff-swathi', 'A. Swathi', ['teaching_staff']],
   ['staff-warden', 'Lady Warden', ['hostel_warden']], ['staff-transport', 'Transport In-charge', ['transport_incharge']], ['staff-marketing', 'Content & Marketing', ['data_executive']],
-  ['demo-staff-english', 'M. Sujatha (English)', ['faculty']], ['demo-staff-librarian', 'G. Ramana (Librarian)', ['admin_office']],
+  ['demo-staff-english', 'M. Sujatha (English)', ['teaching_staff']], ['demo-staff-librarian', 'G. Ramana (Librarian)', ['admin_office']],
 ];
 const emailOf = (id: string) => `${id.replace(/^(demo-)?staff-/, '')}@bjc.demo`;
 

@@ -28,17 +28,17 @@ describe('access levels and sensitivity', () => {
   });
   it('confidential never reaches families; restricted only leaders or the owner', () => {
     expect(canRead(student, { access: 'student', sensitivity: 'confidential' })).toBe(false);
-    expect(canRead(sv('f1', 'faculty'), { access: 'faculty', sensitivity: 'confidential' })).toBe(true);
-    expect(canRead(sv('f1', 'faculty'), { access: 'faculty', sensitivity: 'restricted' })).toBe(false);
-    expect(canRead(sv('f1', 'faculty'), { access: 'faculty', sensitivity: 'restricted', ownerId: 'f1' })).toBe(true);
+    expect(canRead(sv('f1', 'teaching_staff'), { access: 'faculty', sensitivity: 'confidential' })).toBe(true);
+    expect(canRead(sv('f1', 'teaching_staff'), { access: 'faculty', sensitivity: 'restricted' })).toBe(false);
+    expect(canRead(sv('f1', 'teaching_staff'), { access: 'faculty', sensitivity: 'restricted', ownerId: 'f1' })).toBe(true);
     expect(canRead(sv('p1', 'principal'), { access: 'principal', sensitivity: 'restricted' })).toBe(true);
   });
   it('roles map to levels; subject heads get the subject_head level; only the active role counts', () => {
     expect(allowedLevels(sv('t', 'telecaller'))).toContain('admissions');
     expect(allowedLevels(sv('t', 'telecaller'))).not.toContain('faculty');
     expect(allowedLevels(sv('a', 'accounts'))).toContain('accounts');
-    expect(allowedLevels(sv('f', 'faculty'))).not.toContain('subject_head');
-    expect(allowedLevels(sv('f', 'faculty', ['physics']))).toContain('subject_head');
+    expect(allowedLevels(sv('f', 'teaching_staff'))).not.toContain('subject_head');
+    expect(allowedLevels(sv('f', 'teaching_staff', ['physics']))).toContain('subject_head');
     expect(allowedLevels(sv('m', 'management'))).toHaveLength(10);
   });
   it('masks phone numbers', () => {
@@ -117,7 +117,7 @@ describe('Knowledge Hub workflow, search, AI and files (local store)', { timeout
     process.chdir(cwd);
     rmSync(dir, { recursive: true, force: true });
   });
-  const faculty = staff('st-fac', 'faculty');
+  const faculty = staff('st-fac', 'teaching_staff');
   const principal = staff('st-pri', 'principal');
   const student: Viewer = { kind: 'student', studentId: 'stu-1' };
   const parent: Viewer = { kind: 'parent', studentIds: ['stu-1'], phone: '+919000000009' };

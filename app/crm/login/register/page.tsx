@@ -11,7 +11,8 @@ export const dynamic = 'force-dynamic';
 
 /** Teachers and staff request an account; a Super Admin verifies and approves it before it can be used. */
 export default function RegisterPage({ searchParams }: { searchParams: { as?: string } }) {
-  const as = (SELF_REGISTER_ROLES as readonly string[]).includes(searchParams.as ?? '') ? searchParams.as : undefined;
+  const asRaw = searchParams.as === 'faculty' || searchParams.as === 'class_teacher' ? 'teaching_staff' : searchParams.as;
+  const as = (SELF_REGISTER_ROLES as readonly string[]).includes(asRaw ?? '') ? asRaw : undefined;
   return (
     <main className="grid min-h-screen place-items-center px-4 py-12">
       <div className="w-full max-w-xl">

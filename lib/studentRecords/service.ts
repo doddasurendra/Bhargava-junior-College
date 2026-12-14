@@ -86,7 +86,7 @@ export function tabsFor(u: Staff): TabKey[] {
   const r = u.roles[0];
   if (r === 'management') return ['overview', 'personal', 'address', 'school', 'admission', 'class', 'hostel', 'fees', 'documents', 'attendance', 'ipe', 'competitive', 'entrance', 'history', 'notes'];
   if (r === 'accounts') return ['overview', 'fees'];
-  if (r === 'faculty' || r === 'class_teacher' || r === 'academic_coordinator') return ['overview', 'school', 'class', 'attendance', 'ipe', 'competitive', 'entrance', 'notes'];
+  if (r === 'teaching_staff' || r === 'academic_coordinator') return ['overview', 'school', 'class', 'attendance', 'ipe', 'competitive', 'entrance', 'notes'];
   if (r === 'hostel_warden') return ['overview', 'hostel', 'medical'];
   if (r === 'transport_incharge') return ['overview', 'hostel'];
   if (r === 'student_counsellor') return ['overview', 'medical'];
@@ -133,8 +133,8 @@ export async function pendingApprovalIds() {
   return ((ok(await sb().from('students').select('id').eq('approval_status', 'pending').is('deleted_at', null)) as Row[]) ?? []).map((r) => r.id as string);
 }
 
-/** Faculty / class teachers: only students of their own sections (legacy batches or the class teacher named on the record). */
-const isTeacher = (u: Staff) => ['faculty', 'class_teacher'].includes(u.roles[0]);
+/** Teaching Staff (faculty / class teachers): only students of their own sections (legacy batches or the class teacher named on the record). */
+const isTeacher = (u: Staff) => u.roles[0] === 'teaching_staff';
 /** A teacher's own sections: legacy batches they teach, or the class teacher named on the record. Other roles: everyone. */
 export async function isOwnStudent(u: Staff, s: StudentRec): Promise<boolean> {
   if (!isTeacher(u)) return true;

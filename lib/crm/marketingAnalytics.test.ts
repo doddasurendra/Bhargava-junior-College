@@ -10,7 +10,7 @@ beforeAll(() => { cwd = process.cwd(); dir = mkdtempSync(path.join(tmpdir(), 'bj
 afterAll(() => { process.chdir(cwd); rmSync(dir, { recursive: true, force: true }); });
 
 const manager = { id: 'staff-am', fullName: 'Admission Manager', email: null, phone: null, roles: ['admission_manager' as const], active: true };
-const faculty = { ...manager, id: 'f', roles: ['faculty' as const] };
+const faculty = { ...manager, id: 'f', roles: ['teaching_staff' as const] };
 const marketing = { ...manager, id: 'staff-mk', roles: ['data_executive' as const] };
 
 describe('marketing analytics', () => {

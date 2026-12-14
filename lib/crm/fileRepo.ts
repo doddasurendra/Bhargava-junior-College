@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { pushAudit, tx, type FileLead, type FileVisit } from '../store/file';
 import { createFileVerifyRepo } from './fileVerifyRepo';
 import type { CrmLead, CrmRepo, LeadCategory, LeadStatus, Touchpoint, VisitRow } from './types';
+import { normalizeRoles, type Staff as StaffRow } from './types';
+const normStaff = (s: StaffRow): StaffRow => ({ ...s, roles: normalizeRoles(s.roles) });
 
 const toLead = (l: FileLead): CrmLead => ({
   id: l.id,
@@ -181,9 +183,9 @@ export function createFileCrmRepo(): CrmRepo {
 
     listImportBatches: (limit = 20) => tx((db) => [...db.importBatches].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit), false),
 
-    listStaff: () => tx((db) => db.staff.filter((s) => s.active), false),
-    getStaff: (id) => tx((db) => db.staff.find((s) => s.id === id) ?? null, false),
-    listAllStaff: () => tx((db) => [...db.staff].sort((a, b) => a.fullName.localeCompare(b.fullName)), false),
+    listStaff: () => tx((db) => db.staff.filter((s) => s.active).map(normStaff), false),
+    getStaff: (id) => tx((db) => { const s = db.staff.find((x) => x.id === id); return s ? normStaff(s) : null; }, false),
+    listAllStaff: () => tx((db) => [...db.staff].sort((a, b) => a.fullName.localeCompare(b.fullName)).map(normStaff), false),
     saveStaff: (s) =>
       tx((db) => {
         const next = db.staff.filter((x) => x.id !== s.id);

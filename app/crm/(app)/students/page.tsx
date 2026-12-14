@@ -35,7 +35,7 @@ export default async function StudentsPage({ searchParams: sp }: { searchParams:
   const all = await R.listStudents();
   const ownOnly = await R.facultyOwnSectionsOnly();
   const readable = (await Promise.all(all.map(async (s) => ((await R.canReadStudent(user, s, ownOnly)) ? s : null)))).filter(Boolean) as R.StudentRec[];
-  const teacher = ['faculty', 'class_teacher'].includes(user.roles[0]);
+  const teacher = user.roles[0] === 'teaching_staff';
   const mineIds = teacher ? new Set((await Promise.all(readable.map(async (s) => ((await R.isOwnStudent(user, s)) ? s.id : null)))).filter(Boolean) as string[]) : null;
 
   // ---- search: a Register Number / Application Number opens the student directly; filters never apply to a search

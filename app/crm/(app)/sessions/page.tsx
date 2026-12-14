@@ -15,7 +15,7 @@ const d = (x: string) => formatDate(x, { weekday: 'short', day: 'numeric', month
 
 export default async function SessionsPage() {
   const user = await requireStaff();
-  if (!can(user, 'sessions.manage') && !can(user, 'academics.view')) return <Panel title="Speaker sessions"><p className="text-sm text-muted">Your role doesn’t manage sessions.</p></Panel>;
+  if (!can(user, 'sessions.manage') && !can(user, 'sessions.view')) return <Panel title="Speaker sessions"><p className="text-sm text-muted">Your role doesn’t manage sessions.</p></Panel>;
   const manage = can(user, 'sessions.manage');
   const [list, speakers, batches] = await Promise.all([staffSessions(user), allSpeakers(), allBatches()]);
   const upcoming = list.filter((s) => !s.past);

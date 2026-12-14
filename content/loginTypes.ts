@@ -21,7 +21,7 @@ export const LOGIN_GROUPS: LoginGroup[] = [
     intro: 'The Student & Parent portal. One mobile number can hold several children or a sibling’s application; switch between them inside.',
     items: [
       { key: 'student', title: 'Student', body: 'Timetable, attendance, study material, online tests and results, homework, doubts, notices and your digital ID card.', how: 'Register Number + password', href: app('student') },
-      { key: 'parent', title: 'Parent / guardian', body: 'Attendance, marks and report cards, fee dues and receipts, hostel and bus alerts, PTM booking and messages to the class teacher.', how: OTP, href: app('parent') },
+      { key: 'parent', title: 'Parent / guardian', body: 'Attendance, marks and report cards, fee dues and receipts, hostel and bus alerts, notices, leave requests and PTM booking.', how: OTP, href: app('parent') },
       { key: 'applicant', title: 'Applicant', body: 'Track your admission, fill the application, upload documents, BSAT hall ticket and campus visit booking.', how: 'The mobile number you enquired with', href: app('applicant') },
       { key: 'alumni', title: 'Alumni', body: 'Your alumni profile, mentoring current students and referring families.', how: OTP, href: app('alumni') },
     ],
@@ -46,9 +46,8 @@ export const LOGIN_GROUPS: LoginGroup[] = [
     title: 'Teaching staff',
     intro: 'Classes, attendance, tests and mentoring.',
     items: [
-      { key: 'faculty', title: 'Faculty / teacher', body: 'My classes, attendance, tests and marks, homework, study material and student doubts.', how: STAFF, href: crm('faculty') },
-      { key: 'class_teacher', title: 'Class teacher / mentor', body: 'Mentees with early warnings, mentor notes, parent calls, PTMs and parent messages.', how: STAFF, href: crm('class_teacher') },
-      { key: 'academic_coordinator', title: 'Academic coordinator / exam cell', body: 'Batches, timetable, tests, results, report cards and the academic dashboard.', how: STAFF, href: crm('academic_coordinator') },
+      { key: 'teaching_staff', title: 'Teaching staff (faculty / class teacher / mentor)', body: 'One login for every teacher: my classes and timetable, attendance, marks and exams, syllabus, doubts, Student 360, and, where assigned, my mentees and my class-teacher section.', how: STAFF, href: crm('teaching_staff') },
+      { key: 'academic_coordinator', title: 'Academic coordinator / exam cell', body: 'Batches, timetable, syllabus, exams and question bank, results and rank lists, attendance reports and the academic dashboard.', how: STAFF, href: crm('academic_coordinator') },
     ],
   },
   {

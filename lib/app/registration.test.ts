@@ -17,7 +17,7 @@ const COLLEGE_PHONE = '+919822200001'; // parent on the admission record
 const STUDENT_PHONE = '+919822200101';
 const st = (id: string, roles: Staff['roles']): Staff => ({ id, fullName: id, email: null, phone: null, roles, active: true });
 const adminOffice = st('staff-adminoffice', ['admin_office']);
-const faculty = st('staff-fac', ['faculty']);
+const faculty = st('staff-fac', ['teaching_staff']);
 let collegeId: string;
 
 beforeAll(async () => {

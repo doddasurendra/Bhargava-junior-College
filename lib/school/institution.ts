@@ -24,7 +24,7 @@ import { allSessions } from '../studentLife/sessions';
  */
 export const canSeeInstitution = (u: Staff) => can(u, 'dashboard.view') || u.roles.includes('super_admin') || u.roles.includes('principal');
 
-const TEACHING = ['faculty', 'class_teacher', 'academic_coordinator'];
+const TEACHING = ['teaching_staff', 'academic_coordinator'];
 const pct = (n: number, d: number) => (d ? Math.round((n / d) * 1000) / 10 : null);
 const safe = async <T,>(p: Promise<T>, fallback: T): Promise<T> => p.catch((e) => { console.error('[institution] section failed', (e as Error).message); return fallback; });
 

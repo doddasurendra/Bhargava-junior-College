@@ -21,7 +21,7 @@ let verify: (email: string, pw: string) => Promise<string | null>;
 
 const ctx = { ip: '198.51.100.7', userAgent: 'test' };
 const superAdmin = { id: 'staff-admin', fullName: 'Super Admin', email: null, phone: null, roles: ['super_admin'], active: true } as Staff;
-const teacher = { id: 'staff-x', fullName: 'Some Teacher', email: null, phone: null, roles: ['faculty'], active: true } as Staff;
+const teacher = { id: 'staff-x', fullName: 'Some Teacher', email: null, phone: null, roles: ['teaching_staff'], active: true } as Staff;
 const form = (over: Record<string, string> = {}) => ({ fullName: 'Lakshmi Devi', employeeId: 'BJC-T-104', email: 'Lakshmi.Devi@college.test', phone: '98480 11111', department: 'Physics', designation: 'Senior Lecturer', requestedRole: 'faculty', password: 'orbit-cedar-2741', confirm: 'orbit-cedar-2741', ...over });
 
 beforeAll(async () => {
@@ -65,13 +65,14 @@ describe('teacher registration → approval → sign-in', () => {
 
   it('only a Super Admin approves; approval cannot hand out leadership roles', async () => {
     const [p] = await reg.list('pending');
-    await expect(reg.approve(teacher, p.id, ['faculty'], ctx)).rejects.toThrow('Super Admin');
+    await expect(reg.approve(teacher, p.id, ['teaching_staff'], ctx)).rejects.toThrow('Super Admin');
     await expect(reg.approve(superAdmin, p.id, ['principal'], ctx)).rejects.toThrow('Leadership');
+    // the old faculty / class-teacher keys are merged into Teaching Staff
     const s = await reg.approve(superAdmin, p.id, ['faculty', 'class_teacher'], ctx);
-    expect(s).toMatchObject({ fullName: 'Lakshmi Devi', email: 'lakshmi.devi@college.test', phone: '+919848011111', roles: ['faculty', 'class_teacher'], active: true });
+    expect(s).toMatchObject({ fullName: 'Lakshmi Devi', email: 'lakshmi.devi@college.test', phone: '+919848011111', roles: ['teaching_staff'], active: true });
     await expect(reg.approve(superAdmin, p.id, ['faculty'], ctx)).rejects.toThrow('already been decided');
     const events = await store.listEvents({ limit: 5, staffId: s.id });
-    expect(events[0]).toMatchObject({ method: 'register', actorId: 'staff-admin', reason: 'registration approved: Faculty, Class Teacher / Mentor' });
+    expect(events[0]).toMatchObject({ method: 'register', actorId: 'staff-admin', reason: 'registration approved: Teaching Staff (Faculty / Class Teacher / Mentor)' });
   });
 
   it('the approved teacher signs in with the password they chose; a wrong password still fails', async () => {

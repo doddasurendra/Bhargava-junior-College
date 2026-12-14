@@ -16,7 +16,7 @@ const DAYS = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export default async function AcademicsPage() {
   const user = await requireStaff('academics.manage');
   const [list, students, staff, periods, mentors] = await Promise.all([allBatches(), allStudents(), getCrmRepo().listStaff(), timetable.list(store()), mentorships.list(store())]);
-  const teachers = staff.filter((s) => s.roles.some((r) => r === 'faculty' || r === 'class_teacher' || r === 'academic_coordinator'));
+  const teachers = staff.filter((s) => s.roles.some((r) => r === 'teaching_staff' || r === 'academic_coordinator'));
   const tOpts = teachers.map((t) => ({ value: t.id, label: t.fullName }));
   const names = new Map(staff.map((s) => [s.id, s.fullName]));
   const inBatch = new Map(list.flatMap((b) => b.data.studentIds.map((sid) => [sid, b.data.name] as const)));
@@ -76,7 +76,7 @@ export default async function AcademicsPage() {
         <Panel title="Assign a mentor (1 mentor : 20 students)">
           <QuickForm action={assignMentorAction} submit="Assign" fields={[
             { name: 'studentId', label: 'Student', type: 'select', required: true, options: students.map((s) => ({ value: s.id, label: `${s.fullName}${mentorOf.has(s.id) ? ` (mentor ${mentorOf.get(s.id)})` : ''}` })) },
-            { name: 'mentorId', label: 'Mentor', type: 'select', required: true, options: teachers.filter((t) => t.roles.includes('class_teacher')).map((t) => ({ value: t.id, label: `${t.fullName} (${mentors.filter((m) => m.data.mentorId === t.id).length}/20)` })) },
+            { name: 'mentorId', label: 'Mentor', type: 'select', required: true, options: teachers.filter((t) => t.roles.includes('teaching_staff')).map((t) => ({ value: t.id, label: `${t.fullName} (${mentors.filter((m) => m.data.mentorId === t.id).length}/20)` })) },
           ]} />
         </Panel>
       </div>

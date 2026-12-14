@@ -106,7 +106,7 @@ if (mode === 'clear') {
 const ensureStaff = (id: string, fullName: string, roles: string[]) => {
   if (!db.staff.some((s: Any) => s.id === id)) db.staff.push({ id, fullName, roles, email: null, phone: null, active: true });
 };
-ensureStaff('demo-staff-english', 'M. Sujatha (English)', ['faculty']);
+ensureStaff('demo-staff-english', 'M. Sujatha (English)', ['teaching_staff']);
 ensureStaff('demo-staff-librarian', 'G. Ramana (Librarian)', ['admin_office']);
 const TELECALLERS = ['staff-priya', 'staff-ramesh', 'staff-divya'];
 const ANIL = 'staff-anil';

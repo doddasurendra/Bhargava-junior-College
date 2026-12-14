@@ -6,6 +6,7 @@ import { college } from '@/content/college';
 import { redirect } from 'next/navigation';
 import { headers } from 'next/headers';
 import { pendingAllowed } from '@/lib/app/pendingAccess';
+import { ADMIN_OFFICE_PHONE, PARENT_CONTACT_LINE, parentBlocked } from '@/lib/app/parentAccess';
 import { st as sText } from '@/lib/app/signupText';
 import { getLang } from '@/lib/i18n-server';
 import { hasConsent, requireAppUser } from '@/lib/app/service';
@@ -29,6 +30,8 @@ export default async function AppShell({ children }: { children: ReactNode }) {
   const pending = p?.kind === 'student' && !!p.pending;
   // server-side gate: a pending sign-up never renders batch-specific or private pages
   const blocked = pending && !pendingAllowed(headers().get('x-bjc-path'));
+  // parents: no knowledge base and no teacher messaging (refused even when the URL is typed in)
+  const parentOff = p?.kind === 'parent' && parentBlocked(headers().get('x-bjc-path'));
   const lang = getLang();
   const { fees, bsat, hostel } = await getContent();
   return (
@@ -72,6 +75,13 @@ export default async function AppShell({ children }: { children: ReactNode }) {
           <p className="font-semibold text-heading">Available after verification</p>
           <p className="mt-1 text-muted">This page shows class-specific or private records (marks, attendance, fees, hostel, parent details). It opens once the admin office verifies your account. Until then you can use Open Book, practice, flashcards, the daily challenge, the knowledge base and notices.</p>
           <Link href="/app/openbook" className="btn-primary mt-3 inline-block px-4 py-2">Go to Open Book</Link>
+        </section>
+      ) : parentOff ? (
+        <section className="card p-5 text-sm" data-testid="page-unavailable">
+          <p className="font-semibold text-heading">This page isn’t available</p>
+          <p className="mt-1 text-muted">This part of the app is not available in the parent login.</p>
+          <a href={`tel:${ADMIN_OFFICE_PHONE.tel}`} className="mt-2 block font-medium text-heading">📞 {PARENT_CONTACT_LINE}</a>
+          <Link href="/app" className="btn-primary mt-3 inline-block px-4 py-2">Back to home</Link>
         </section>
       ) : children}</main>
       <LiveRefresh seconds={30} />

@@ -9,7 +9,7 @@ import { kbT } from './i18n';
 export function canOpenCentre(v: Viewer, c: Centre) {
   if (c.id === 'supabase') return v.kind === 'staff' && (isDeveloper(v.user) || v.user.roles[0] === 'super_admin');
   const lv = allowedLevels(v);
-  if (c.id === 'departments' && v.kind === 'staff' && !['faculty', 'class_teacher', 'academic_coordinator', 'principal', 'management', 'super_admin', 'developer'].includes(v.user.roles[0]) && !(v.subjectHeadOf ?? []).length) return false;
+  if (c.id === 'departments' && v.kind === 'staff' && !['teaching_staff', 'academic_coordinator', 'principal', 'management', 'super_admin', 'developer'].includes(v.user.roles[0]) && !(v.subjectHeadOf ?? []).length) return false;
   return c.open.some((l) => lv.includes(l));
 }
 

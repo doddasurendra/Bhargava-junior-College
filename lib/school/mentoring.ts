@@ -45,10 +45,16 @@ export async function studentSignals(studentId: string, today = todayIST()) {
   return { batch: b?.data.name ?? null, attendance: att, scorePcts, latestCheck: checks[0]?.data ?? null, warnings };
 }
 
+/** A teacher's own mentee, or a student of a section they are class teacher of. */
+async function mentorsStudent(staffId: string, studentId: string) {
+  if ((await menteeIds(staffId)).has(studentId)) return true;
+  return (await allBatches()).some((b) => b.data.active && b.data.classTeacherId === staffId && b.data.studentIds.includes(studentId));
+}
+
 /** Mentor home: my mentees with their signals; warnings first. */
 export async function myMentees(user: Staff) {
   if (!can(user, 'mentor.notes')) throw new SchoolError('You do not have permission to do this.');
-  const ids = can(user, 'academics.view') && user.roles[0] !== 'class_teacher' ? new Set((await mentorships.list(store())).map((m) => m.data.studentId)) : await menteeIds(user.id);
+  const ids = can(user, 'academics.view') && user.roles[0] !== 'teaching_staff' ? new Set((await mentorships.list(store())).map((m) => m.data.studentId)) : await menteeIds(user.id);
   const byId = await studentsById();
   const rows = await Promise.all([...ids].map(async (id) => ({ student: byId.get(id), ...(await studentSignals(id)) })));
   return rows.filter((r) => r.student).sort((a, b) => b.warnings.length - a.warnings.length || a.student!.fullName.localeCompare(b.student!.fullName));
@@ -57,6 +63,8 @@ export async function myMentees(user: Staff) {
 export async function addMentorNote(user: Staff, input: { studentId: string; kind: 'one_to_one' | 'note' | 'parent_call'; note: string; shareWithParent: boolean }) {
   if (!can(user, 'mentor.notes')) throw new SchoolError('You do not have permission to do this.');
   await requireSeesStudent(user, input.studentId);
+  // Teaching Staff: mentor notes only for their own mentees or students of the section they are class teacher of
+  if (user.roles[0] === 'teaching_staff' && !(await mentorsStudent(user.id, input.studentId))) throw new SchoolError('You do not have permission to do this: this student is not your mentee or in your class.');
   return mentorNotes.put(store(), { ...input, mentorId: user.id, date: todayIST() });
 }
 

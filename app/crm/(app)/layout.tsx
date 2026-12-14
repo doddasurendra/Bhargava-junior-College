@@ -16,6 +16,7 @@ import { homeFor } from '@/lib/crm/home';
 import { crmNavItems, NAV_GROUPS } from '@/lib/crm/navItems';
 import { quickAccess } from '@/lib/crm/quickAccess';
 import { staffViewer } from '@/lib/kb/service';
+import { teachingDuties } from '@/lib/school/common';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,7 +30,9 @@ export default async function CrmShell({ children }: { children: ReactNode }) {
   const home = homeFor(user.roles[0]);
   const kbViewer = await staffViewer(user);
   // the same menu as always (every item, condition and page), now grouped: see lib/crm/navItems.ts
-  const nav = crmNavItems(user, { inbox, kbViewer });
+  // Teaching Staff: "My Mentees" / "Class Teacher" appear only for teachers who have mentees / a section
+  const duties = user.roles[0] === 'teaching_staff' ? await teachingDuties(user.id) : undefined;
+  const nav = crmNavItems(user, { inbox, kbViewer, duties });
   const quick = quickAccess(nav, home);
   const waiting = inbox.waiting + inbox.unreadMine;
   const bell = can(user, 'inbox.reply') ? { href: '/crm/inbox', label: waiting > 0 ? `Chat inbox: ${waiting} waiting` : 'Chat inbox' } : { href: '/crm/notices', label: 'Notices' };

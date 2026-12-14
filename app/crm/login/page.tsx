@@ -18,7 +18,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Record
   if (await getStaffSession()) redirect(next ?? '/crm');
   const dev = devLoginEnabled();
   // ?as=<role> from the /login hub: say who is signing in; in development list matching sample users first.
-  const asParam = typeof searchParams.as === 'string' ? searchParams.as : null;
+  const asRaw = typeof searchParams.as === 'string' ? searchParams.as : null;
+  // old links (?as=faculty / class_teacher) open the merged Teaching Staff role
+  const asParam = asRaw === 'faculty' || asRaw === 'class_teacher' ? 'teaching_staff' : asRaw;
   const as = asParam && ROLE_LABELS[asParam] ? asParam : null;
   const all = dev ? await getCrmRepo().listStaff() : [];
   const staff = as ? [...all.filter((s) => (s.roles as string[]).includes(as)), ...all.filter((s) => !(s.roles as string[]).includes(as))] : all;
