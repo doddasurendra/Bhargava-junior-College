@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ParentUnavailable } from '../ParentUnavailable';
 import { raiseGrievanceAction } from '@/app/app/kb-actions';
 import { QuickForm } from '@/components/crm/QuickForm';
 import { AskBox, KbLangSwitch } from '@/components/kb/client';
@@ -32,10 +33,11 @@ export default async function AppKnowledgePage({ searchParams }: { searchParams:
   const t = kbT(lang);
   const s = T[lang];
   const v = await currentViewer('app');
-  if (v.kind !== 'student' && v.kind !== 'parent') return <p className="text-sm text-muted">Knowledge opens for students and parents once the College ID is issued.</p>;
-  const mainCentre = v.kind === 'student' ? 'student' : 'parent';
-  const studentId = v.kind === 'student' ? v.studentId : v.studentIds[0];
-  const [articles, files, live, settings, mine] = await Promise.all([listArticles(v, { status: 'all' }), listFiles(v), familyLive(studentId), getSettings(), kbGrievances.list(getRecordStore(), { k1: v.kind === 'parent' ? `parent:${u.phone}` : `student:${studentId}` })]);
+  if (v.kind === 'parent') return <ParentUnavailable />; // parents: no knowledge base (Dec 2026)
+  if (v.kind !== 'student') return <p className="text-sm text-muted">Knowledge opens for students and parents once the College ID is issued.</p>;
+  const mainCentre = 'student';
+  const studentId = v.studentId;
+  const [articles, files, live, settings, mine] = await Promise.all([listArticles(v, { status: 'all' }), listFiles(v), familyLive(studentId), getSettings(), kbGrievances.list(getRecordStore(), { k1: `student:${studentId}` })]);
   await audit(v, 'view', 'centre', mainCentre, mainCentre);
   const appArticles = articles.filter((a) => a.a.channels.includes('app') || a.a.channels.includes('website'));
   const main = appArticles.filter((a) => a.a.centre === mainCentre);

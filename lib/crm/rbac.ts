@@ -34,12 +34,12 @@ const storedSchema = z.object({
 
 /**
  * Dec 2026 role clean-up, applied once to a matrix saved before it: the Academic Coordinator / Exam Cell no longer
- * has sports, speaker sessions or homework, and Teaching Staff (ex class teachers) no longer see sports. After the
+ * has sports, speaker sessions, homework or events editing (calendar is view-only), and Teaching Staff (ex class teachers) no longer see sports. After the
  * next save the matrix is version 2 and the Super Admin's own choices are kept as they are.
  */
 const MATRIX_VERSION = 2;
 const ROLE_CLEANUP_2026_12: { role: Role; perms: Permission[] }[] = [
-  { role: 'academic_coordinator', perms: ['sports.view', 'sessions.manage', 'homework.assign'] },
+  { role: 'academic_coordinator', perms: ['sports.view', 'sessions.manage', 'homework.assign', 'events.manage'] },
   { role: 'teaching_staff', perms: ['sports.view'] },
 ];
 

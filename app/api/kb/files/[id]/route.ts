@@ -12,6 +12,7 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: Request, { params }: { params: { id: string } }) {
   const url = new URL(req.url);
   const v = await currentViewer();
+  if (v.kind === 'parent') return Response.json({ error: 'The knowledge base is not available in the parent login.' }, { status: 403 });
   const version = Number(url.searchParams.get('v')) || undefined;
   const r = await downloadFile(v, params.id, version);
   if (!r) return new NextResponse('Not found', { status: 404 });

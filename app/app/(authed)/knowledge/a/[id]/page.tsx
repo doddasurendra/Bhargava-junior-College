@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ParentUnavailable } from '../../../ParentUnavailable';
 import { notFound } from 'next/navigation';
 import { Body, SamplePill } from '@/components/kb/ui';
 import { getLang } from '@/lib/i18n-server';
@@ -13,7 +14,8 @@ export default async function AppArticlePage({ params }: { params: { id: string 
   const lang = getLang();
   const t = kbT(lang);
   const v = await currentViewer('app');
-  if (v.kind !== 'student' && v.kind !== 'parent') notFound();
+  if (v.kind === 'parent') return <ParentUnavailable />; // parents: no knowledge base (Dec 2026)
+  if (v.kind !== 'student') notFound();
   const got = await getArticle(v, params.id);
   if (!got) notFound();
   const a = got.shown;

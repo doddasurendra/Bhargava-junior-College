@@ -55,7 +55,7 @@ describe('Academic Coordinator / Exam Cell trimmed', () => {
     }
     expect(nav(ac).some((n) => n.group === 'campus' || n.group === 'office')).toBe(false);
     const p = permissionsFor([ac]);
-    for (const x of ['sports.view', 'sessions.manage', 'sessions.view', 'homework.assign', 'practice.view']) expect(p).not.toContain(x);
+    for (const x of ['sports.view', 'sessions.manage', 'sessions.view', 'homework.assign', 'practice.view', 'events.manage']) expect(p).not.toContain(x);
   });
   it('keeps batches & timetable, syllabus, exams, results, overview, Student 360, attendance reports, notices, events, Open Book', () => {
     const h = hrefs(ac);

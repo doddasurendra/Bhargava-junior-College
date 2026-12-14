@@ -81,7 +81,8 @@ export const DEFAULT_RULES = {
   /** open the Practice screen (who could open it before, minus the Academic Coordinator) */
   'practice.view': ['super_admin', 'principal', 'management', ...TEACHERS],
   'library.manage': ['super_admin', 'admin_office'],
-  'events.manage': ['super_admin', 'principal', 'academic_coordinator', 'admin_office', 'data_executive'],
+  // the Academic Coordinator sees the events calendar read-only (Dec 2026)
+  'events.manage': ['super_admin', 'principal', 'admin_office', 'data_executive'],
   /** read-only staff directory: employment details, never salary or credentials */
   'staff.records': ['super_admin', 'management', 'principal', 'admin_office'],
 

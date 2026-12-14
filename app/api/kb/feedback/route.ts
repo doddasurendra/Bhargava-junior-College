@@ -8,6 +8,8 @@ export const dynamic = 'force-dynamic';
 export async function POST(req: Request) {
   const b = (await req.json().catch(() => ({}))) as { convId?: string; index?: number; up?: boolean; comment?: string };
   if (typeof b.convId !== 'string' || typeof b.index !== 'number') return NextResponse.json({ ok: false }, { status: 400 });
-  const ok = await feedback(await currentViewer(), b.convId, b.index, !!b.up, typeof b.comment === 'string' ? b.comment : null);
+  const v = await currentViewer();
+  if (v.kind === 'parent') return Response.json({ error: 'The knowledge base is not available in the parent login.' }, { status: 403 });
+  const ok = await feedback(v, b.convId, b.index, !!b.up, typeof b.comment === 'string' ? b.comment : null);
   return NextResponse.json({ ok }, { status: ok ? 200 : 404 });
 }
