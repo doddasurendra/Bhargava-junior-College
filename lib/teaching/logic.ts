@@ -104,3 +104,6 @@ export function parseMark(raw: string, max: number): { absent: true } | { value:
   if (v > max) return { error: `Marks must be at most ${max}.` };
   return { value: Math.round(v * 100) / 100 };
 }
+
+/** Labels for the material types (shared by the teacher form and lists). */
+export const TYPE_LABEL: Record<string, string> = { notes: 'Notes', ppt: 'PPT', pdf: 'PDF', video: 'Video link', formula: 'Formula sheet', assignment: 'Assignment' };

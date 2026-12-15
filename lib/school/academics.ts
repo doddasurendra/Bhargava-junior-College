@@ -354,7 +354,7 @@ export async function announceResults(testId: string, title: string, subject: st
   const byId = await studentsById();
   for (const r of await testResults.list(store(), { k1: testId })) {
     const s = byId.get(r.data.studentId);
-    if (!s || t.data.subjects.every((x) => r.data.absentSubjects.includes(x))) continue;
+    if (!s || t.data.subjects.every((x) => (r.data.absentSubjects ?? []).includes(x))) continue;
     for (const g of await getAppStore().guardiansOf(s.id)) {
       await sendTemplate({ template: 'test_result', to: g.phone, params: [firstName(s.fullName), t.data.title, `${r.data.score}/${r.data.max}`], leadId: s.leadId, dedupeKey: `result:${testId}:${s.id}:${g.phone}` }).catch(() => undefined);
     }
@@ -364,7 +364,7 @@ export async function announceResults(testId: string, title: string, subject: st
 export async function rankList(testId: string) {
   const t = await tests.get(store(), testId);
   // students marked AB in every subject are not ranked
-  const rows = (await testResults.list(store(), { k1: testId })).map((r) => r.data).filter((r) => !t || !t.data.subjects.every((s) => r.absentSubjects.includes(s)));
+  const rows = (await testResults.list(store(), { k1: testId })).map((r) => r.data).filter((r) => !t || !t.data.subjects.every((s) => (r.absentSubjects ?? []).includes(s)));
   const ranks = rankResults(rows.map((r) => ({ studentId: r.studentId, score: r.score })));
   const byId = await studentsById();
   return rows
@@ -407,20 +407,20 @@ export async function studentResults(studentId: string) {
   const b = await batchOf(studentId);
   if (!b) return [];
   // a test shows once published, or (before that) the subjects its teachers have published (Teaching Staff "Publish results")
-  const list = (await tests.list(store(), { k1: b.id })).filter((t) => t.data.published || t.data.publishedSubjects.length > 0).sort((a, c) => a.data.date.localeCompare(c.data.date));
+  const list = (await tests.list(store(), { k1: b.id })).filter((t) => t.data.published || (t.data.publishedSubjects ?? []).length > 0).sort((a, c) => a.data.date.localeCompare(c.data.date));
   const out = [];
   for (const t of list) {
-    const subjects = t.data.published ? t.data.subjects : t.data.publishedSubjects;
+    const subjects = t.data.published ? t.data.subjects : (t.data.publishedSubjects ?? []);
     const part = (r: (typeof testResults)['schema']['_output']) => {
       if (t.data.published) return r;
       const bySubject = Object.fromEntries(Object.entries(r.bySubject).filter(([s]) => subjects.includes(s)));
       const max = subjects.reduce((x, s) => x + subjectMax(t.data, s), 0);
       return { ...r, bySubject, score: Object.values(bySubject).reduce((x, v) => x + v, 0), max };
     };
-    const absentAll = (r: (typeof testResults)['schema']['_output']) => subjects.every((s) => r.absentSubjects.includes(s));
+    const absentAll = (r: (typeof testResults)['schema']['_output']) => subjects.every((s) => (r.absentSubjects ?? []).includes(s));
     const all = (await testResults.list(store(), { k1: t.id })).filter((r) => r.data.submittedAt).map((r) => part(r.data));
     const mine = all.find((r) => r.studentId === studentId);
-    if (!mine || (!t.data.published && !subjects.some((s) => s in mine.bySubject || mine.absentSubjects.includes(s)))) continue;
+    if (!mine || (!t.data.published && !subjects.some((s) => s in mine.bySubject || (mine.absentSubjects ?? []).includes(s)))) continue;
     const ranked = all.filter((r) => !absentAll(r));
     const rank = rankResults(ranked.map((r) => ({ studentId: r.studentId, score: r.score }))).get(studentId) ?? { rank: 0, percentile: 0 };
     out.push({ test: { id: t.id, title: t.data.title, date: t.data.date }, ...mine, ...rank, of: ranked.length, pct: mine.max ? (mine.score / mine.max) * 100 : 0, absent: absentAll(mine), partial: !t.data.published, publishedSubjects: subjects });

@@ -4,7 +4,7 @@ import { saveMaterialAction } from '@/app/crm/teaching-actions';
 import { ActionForm, Submit } from '@/components/crm/forms';
 import { FileUploader, TargetPicker, type Section, type TargetValue, type UFile } from './Upload';
 
-export const TYPE_LABEL: Record<string, string> = { notes: 'Notes', ppt: 'PPT', pdf: 'PDF', video: 'Video link', formula: 'Formula sheet', assignment: 'Assignment' };
+import { TYPE_LABEL } from '@/lib/teaching/logic';
 
 export interface MaterialDefaults { id?: string; title: string; subject: string; chapter: string; topic: string; type: string; files: UFile[]; links: string[]; description: string; target: TargetValue; publishAt: string }
 

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Empty, Panel } from '@/components/crm/ui';
-import { TYPE_LABEL } from '@/components/teaching/MaterialForm';
+import { TYPE_LABEL } from '@/lib/teaching/logic';
 import { requireStaff } from '@/lib/crm/auth';
 import { auditTrail, isHead, teacherMaterials } from '@/lib/teaching/service';
 import { istLabel } from '@/lib/teaching/logic';

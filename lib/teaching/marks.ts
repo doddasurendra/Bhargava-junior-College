@@ -36,10 +36,10 @@ export async function marksGrid(user: Staff, testId: string, subject: string) {
   return {
     test: { id: t.id, title: t.data.title, date: t.data.date, batchId: t.data.batchId, section: b?.data.name ?? '', subjects: t.data.subjects },
     subject, max,
-    published: t.data.published || t.data.publishedSubjects.includes(subject),
+    published: t.data.published || (t.data.publishedSubjects ?? []).includes(subject),
     rows: (b?.data.studentIds ?? []).map((sid) => {
       const r = res.get(sid);
-      const v = r?.absentSubjects.includes(subject) ? 'AB' : r && subject in r.bySubject ? String(r.bySubject[subject]) : t.data.subjects.length === 1 && r?.submittedAt ? String(r.score) : '';
+      const v = (r?.absentSubjects ?? []).includes(subject) ? 'AB' : r && subject in r.bySubject ? String(r.bySubject[subject]) : t.data.subjects.length === 1 && r?.submittedAt ? String(r.score) : '';
       return { studentId: sid, name: byId.get(sid)?.fullName ?? 'Student', collegeId: byId.get(sid)?.collegeId ?? '', value: v, remark: rem.get(sid) ?? '' };
     }).sort((a, c) => a.name.localeCompare(c.name)),
   };
@@ -48,7 +48,7 @@ export async function marksGrid(user: Staff, testId: string, subject: string) {
 /** Saves the grid as a draft (students don't see it until "Publish results"). Every cell is checked first; nothing is saved if one is wrong. */
 export async function saveMarksGrid(user: Staff, testId: string, subject: string, values: Record<string, string>, remarks: Record<string, string>) {
   const t = await load(user, testId, subject);
-  const already = t.data.published || t.data.publishedSubjects.includes(subject);
+  const already = t.data.published || (t.data.publishedSubjects ?? []).includes(subject);
   if (already && !can(user, 'results.publish')) fail('These results are published. Ask the exam cell to correct them.');
   const b = await batches.get(st(), t.data.batchId);
   const max = subjectMax(t.data, subject);
@@ -87,10 +87,10 @@ export async function saveMarksGrid(user: Staff, testId: string, subject: string
 /** "Publish results" for this subject: students and parents see the marks at once (notification + push + live refresh). */
 export async function publishSubjectResults(user: Staff, testId: string, subject: string) {
   const t = await load(user, testId, subject);
-  if (t.data.published || t.data.publishedSubjects.includes(subject)) fail('These results are already published.');
-  const rows = (await testResults.list(st(), { k1: testId })).filter((r) => subject in r.data.bySubject || r.data.absentSubjects.includes(subject) || (t.data.subjects.length === 1 && r.data.submittedAt));
+  if (t.data.published || (t.data.publishedSubjects ?? []).includes(subject)) fail('These results are already published.');
+  const rows = (await testResults.list(st(), { k1: testId })).filter((r) => subject in r.data.bySubject || (r.data.absentSubjects ?? []).includes(subject) || (t.data.subjects.length === 1 && r.data.submittedAt));
   if (!rows.length) fail('Enter the marks and save them first.');
-  const publishedSubjects = [...new Set([...t.data.publishedSubjects, subject])];
+  const publishedSubjects = [...new Set([...(t.data.publishedSubjects ?? []), subject])];
   const all = t.data.subjects.every((s) => publishedSubjects.includes(s));
   await tests.put(st(), { ...t.data, publishedSubjects, published: all }, t.id);
   const b = await batches.get(st(), t.data.batchId);
@@ -125,7 +125,7 @@ export async function remarksForStudent(studentId: string) {
   for (const r of await reportRemarks.list(st(), { k2: studentId })) {
     const t = await tests.get(st(), r.data.testId);
     if (!t) continue;
-    const ok = t.data.published || (r.data.subject !== '*' && t.data.publishedSubjects.includes(r.data.subject));
+    const ok = t.data.published || (r.data.subject !== '*' && (t.data.publishedSubjects ?? []).includes(r.data.subject));
     if (ok) out.push({ testId: r.data.testId, subject: r.data.subject, remark: r.data.remark });
   }
   return out;
@@ -141,7 +141,7 @@ export async function myExams(user: Staff) {
     if (mine && !mine.has(t.data.batchId)) continue;
     const subjects = await markableSubjects(user, t.data);
     if (!subjects.length) continue;
-    out.push({ id: t.id, title: t.data.title, date: t.data.date, mode: t.data.mode, section: names.get(t.data.batchId) ?? '', batchId: t.data.batchId, subjects, published: t.data.published, publishedSubjects: t.data.publishedSubjects });
+    out.push({ id: t.id, title: t.data.title, date: t.data.date, mode: t.data.mode, section: names.get(t.data.batchId) ?? '', batchId: t.data.batchId, subjects, published: t.data.published, publishedSubjects: (t.data.publishedSubjects ?? []) });
   }
   return out.sort((a, b) => b.date.localeCompare(a.date));
 }
