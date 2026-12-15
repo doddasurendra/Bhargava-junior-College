@@ -85,6 +85,14 @@
    "/crm/practice"
   ],
   [
+   "Notes & Study Material",
+   "/crm/materials"
+  ],
+  [
+   "Daily Practice Papers (DPPs)",
+   "/crm/dpp"
+  ],
+  [
    "Syllabus",
    "/crm/syllabus"
   ],
@@ -269,6 +277,14 @@
   [
    "Practice",
    "/crm/practice"
+  ],
+  [
+   "Notes & Study Material",
+   "/crm/materials"
+  ],
+  [
+   "Daily Practice Papers (DPPs)",
+   "/crm/dpp"
   ],
   [
    "Syllabus",
@@ -577,6 +593,14 @@
   [
    "Practice",
    "/crm/practice"
+  ],
+  [
+   "Notes & Study Material",
+   "/crm/materials"
+  ],
+  [
+   "Daily Practice Papers (DPPs)",
+   "/crm/dpp"
   ],
   [
    "Syllabus",
@@ -1205,6 +1229,14 @@
    "/crm/students"
   ],
   [
+   "Notes & Study Material",
+   "/crm/materials"
+  ],
+  [
+   "Daily Practice Papers (DPPs)",
+   "/crm/dpp"
+  ],
+  [
    "Syllabus",
    "/crm/syllabus"
   ],
@@ -1451,6 +1483,14 @@
    "/crm/academics/my-classes/marks"
   ],
   [
+   "Notes & Study Material",
+   "/crm/materials"
+  ],
+  [
+   "Daily Practice Papers (DPPs)",
+   "/crm/dpp"
+  ],
+  [
    "Syllabus coverage",
    "/crm/syllabus"
   ],
@@ -1461,10 +1501,6 @@
   [
    "Homework",
    "/crm/homework"
-  ],
-  [
-   "Practice",
-   "/crm/practice"
   ],
   [
    "Open Book",
@@ -1487,11 +1523,11 @@
    "/crm/events"
   ],
   [
-   "Leave",
+   "My leave",
    "/crm/leave"
   ],
   [
-   "My Profile",
+   "Profile",
    "/crm/me"
   ],
   [

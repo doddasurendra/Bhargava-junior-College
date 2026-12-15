@@ -195,7 +195,7 @@ export const assignMentorAction = async (_: ActionState, fd: FormData) =>
 export const mentorNoteAction = async (_: ActionState, fd: FormData) =>
   run(async () => {
     const kind = s(fd, 'kind');
-    await M.addMentorNote(await requireStaff('mentor.notes'), { studentId: req(fd, 'studentId', 'Student'), kind: kind === 'parent_call' || kind === 'one_to_one' ? kind : 'note', note: req(fd, 'note', 'Note'), shareWithParent: b(fd, 'share') });
+    await M.addMentorNote(await requireStaff('mentor.notes'), { studentId: req(fd, 'studentId', 'Student'), kind: kind === 'parent_call' || kind === 'one_to_one' ? kind : 'note', note: req(fd, 'note', 'Note'), shareWithParent: b(fd, 'share'), shareWithStudent: b(fd, 'shareStudent') });
     return 'Saved.';
   }, ['/crm/mentor']);
 

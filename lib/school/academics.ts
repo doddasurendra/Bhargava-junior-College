@@ -15,6 +15,16 @@ import { attendanceSummary, rankResults, scoreAttempt, timetableClash } from './
 import type { Difficulty, Subject } from '../practice/bank';
 import { pickQuestions } from '../practice/logic';
 
+/** Parent app alert for an absence (lib/teaching/notify; loaded lazily to keep this module's imports light). */
+export async function notifyParentsAbsent(studentId: string, name: string, date: string, section: string) {
+  const { notify } = await import('../teaching/notify');
+  await notify('parent', [studentId], { kind: 'attendance', title: `${firstName(name)} was marked absent on ${formatDate(date)} (${section})`, href: '/app/attendance', ref: `absent:${date}` }).catch((e) => console.error('[school] absent alert', (e as Error).message));
+}
+async function refreshStudentApps(ids: string[]) {
+  const { refreshApps } = await import('../teaching/notify');
+  await refreshApps(ids).catch(() => undefined);
+}
+
 const need = (user: Staff, ok: boolean, msg = 'You do not have permission to do this.') => {
   if (!ok) throw new SchoolError(msg);
 };
@@ -124,10 +134,13 @@ export async function markAttendance(user: Staff, batchId: string, date: string,
         else if (r.status === 'failed') alerts.failed++;
         else alerts.skipped++;
       }
+      // and in the parent app (in-app alert + push), once per student per date
+      await notifyParentsAbsent(sid, s.fullName, date, b.data.name);
       notified.push(sid);
     }
     if (notified.length !== already.size) await attendance.put(store(), { ...rec.data, notifiedAbsent: notified }, rec.id);
   }
+  await refreshStudentApps(b.data.studentIds);
   return { absent: Object.values(clean).filter((m) => m === 'absent').length, corrected: existing ? changes.length : null, requested: 0, alerts };
 }
 
@@ -324,11 +337,24 @@ export async function publishTest(user: Staff, testId: string) {
   need(user, can(user, 'results.publish'), 'Only the exam cell publishes results.');
   const t = await tests.get(store(), testId);
   if (!t) throw new SchoolError('Test not found.');
-  await tests.put(store(), { ...t.data, published: true }, t.id);
+  await tests.put(store(), { ...t.data, published: true, publishedSubjects: t.data.subjects }, t.id);
+  await announceResults(testId, t.data.title, null);
+}
+
+/** Students and parents: in-app "Results published" (+ push, live refresh); parents also a WhatsApp note when the whole test is out. */
+export async function announceResults(testId: string, title: string, subject: string | null) {
+  const { notify } = await import('../teaching/notify');
+  const ids = (await testResults.list(store(), { k1: testId })).filter((r) => r.data.submittedAt).map((r) => r.data.studentId);
+  const n = { kind: 'result' as const, title: `Results published: ${title}${subject ? ` (${subject})` : ''}`, href: '/app/results', ref: `result:${testId}:${subject ?? 'all'}` };
+  await notify('student', ids, n);
+  await notify('parent', ids, n);
+  if (subject) return;
+  const t = await tests.get(store(), testId);
+  if (!t) return;
   const byId = await studentsById();
   for (const r of await testResults.list(store(), { k1: testId })) {
     const s = byId.get(r.data.studentId);
-    if (!s) continue;
+    if (!s || t.data.subjects.every((x) => r.data.absentSubjects.includes(x))) continue;
     for (const g of await getAppStore().guardiansOf(s.id)) {
       await sendTemplate({ template: 'test_result', to: g.phone, params: [firstName(s.fullName), t.data.title, `${r.data.score}/${r.data.max}`], leadId: s.leadId, dedupeKey: `result:${testId}:${s.id}:${g.phone}` }).catch(() => undefined);
     }
@@ -336,7 +362,9 @@ export async function publishTest(user: Staff, testId: string) {
 }
 
 export async function rankList(testId: string) {
-  const rows = (await testResults.list(store(), { k1: testId })).map((r) => r.data);
+  const t = await tests.get(store(), testId);
+  // students marked AB in every subject are not ranked
+  const rows = (await testResults.list(store(), { k1: testId })).map((r) => r.data).filter((r) => !t || !t.data.subjects.every((s) => r.absentSubjects.includes(s)));
   const ranks = rankResults(rows.map((r) => ({ studentId: r.studentId, score: r.score })));
   const byId = await studentsById();
   return rows
@@ -378,16 +406,31 @@ export async function submitAttempt(studentId: string, testId: string, answers: 
 export async function studentResults(studentId: string) {
   const b = await batchOf(studentId);
   if (!b) return [];
-  const list = (await tests.list(store(), { k1: b.id })).filter((t) => t.data.published).sort((a, c) => a.data.date.localeCompare(c.data.date));
+  // a test shows once published, or (before that) the subjects its teachers have published (Teaching Staff "Publish results")
+  const list = (await tests.list(store(), { k1: b.id })).filter((t) => t.data.published || t.data.publishedSubjects.length > 0).sort((a, c) => a.data.date.localeCompare(c.data.date));
   const out = [];
   for (const t of list) {
-    const all = (await testResults.list(store(), { k1: t.id })).filter((r) => r.data.submittedAt);
-    const mine = all.find((r) => r.data.studentId === studentId);
-    if (!mine) continue;
-    const rank = rankResults(all.map((r) => ({ studentId: r.data.studentId, score: r.data.score }))).get(studentId)!;
-    out.push({ test: { id: t.id, title: t.data.title, date: t.data.date }, ...mine.data, ...rank, of: all.length, pct: mine.data.max ? (mine.data.score / mine.data.max) * 100 : 0 });
+    const subjects = t.data.published ? t.data.subjects : t.data.publishedSubjects;
+    const part = (r: (typeof testResults)['schema']['_output']) => {
+      if (t.data.published) return r;
+      const bySubject = Object.fromEntries(Object.entries(r.bySubject).filter(([s]) => subjects.includes(s)));
+      const max = subjects.reduce((x, s) => x + subjectMax(t.data, s), 0);
+      return { ...r, bySubject, score: Object.values(bySubject).reduce((x, v) => x + v, 0), max };
+    };
+    const absentAll = (r: (typeof testResults)['schema']['_output']) => subjects.every((s) => r.absentSubjects.includes(s));
+    const all = (await testResults.list(store(), { k1: t.id })).filter((r) => r.data.submittedAt).map((r) => part(r.data));
+    const mine = all.find((r) => r.studentId === studentId);
+    if (!mine || (!t.data.published && !subjects.some((s) => s in mine.bySubject || mine.absentSubjects.includes(s)))) continue;
+    const ranked = all.filter((r) => !absentAll(r));
+    const rank = rankResults(ranked.map((r) => ({ studentId: r.studentId, score: r.score }))).get(studentId) ?? { rank: 0, percentile: 0 };
+    out.push({ test: { id: t.id, title: t.data.title, date: t.data.date }, ...mine, ...rank, of: ranked.length, pct: mine.max ? (mine.score / mine.max) * 100 : 0, absent: absentAll(mine), partial: !t.data.published, publishedSubjects: subjects });
   }
   return out;
+}
+
+/** Maximum for one subject of a test (equal shares of the total). */
+export function subjectMax(t: { maxMarks: number; subjects: string[] }, _subject: string) {
+  return Math.round((t.maxMarks / Math.max(1, t.subjects.length)) * 100) / 100;
 }
 
 export async function batchTests(batchId: string) {
@@ -437,9 +480,12 @@ export async function answerDoubt(user: Staff, doubtId: string, answer: string) 
 export async function doubtInbox(user: Staff) {
   need(user, can(user, 'doubts.answer'));
   const mine = can(user, 'academics.manage') ? null : await myBatchIds(user);
+  // a doubt goes to the teacher of that subject in the student's section (any teacher of the section if nobody takes it)
+  const periods = mine ? await timetable.list(store()) : [];
+  const takes = (batchId: string, subject: string) => periods.some((p) => p.data.batchId === batchId && p.data.facultyId === user.id && p.data.subject === subject) || !periods.some((p) => p.data.batchId === batchId && p.data.subject === subject);
   const byId = await studentsById();
   return (await doubts.list(store()))
-    .filter((d) => d.data.status === 'open' && (!mine || mine.has(d.data.batchId)))
+    .filter((d) => d.data.status === 'open' && (!mine || (mine.has(d.data.batchId) && takes(d.data.batchId, d.data.subject))))
     .map((d) => ({ id: d.id, createdAt: d.createdAt, ...d.data, studentName: byId.get(d.data.studentId)?.fullName ?? 'Student' }));
 }
 

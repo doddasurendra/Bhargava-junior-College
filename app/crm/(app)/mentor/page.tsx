@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ptmSlotsAction, replyParentAction } from '@/app/crm/school-actions';
+import { mentorNoteAction, ptmSlotsAction, replyParentAction } from '@/app/crm/school-actions';
 import { QuickForm } from '@/components/crm/QuickForm';
 import { Empty, Panel } from '@/components/crm/ui';
 import { requireStaff } from '@/lib/crm/auth';
@@ -43,6 +43,19 @@ export default async function MentorPage({ searchParams }: { searchParams: { thr
           </ul>
         )}
       </Panel>
+
+      {mentees.length > 0 && (
+        <Panel title="Add a mentor note">
+          <QuickForm action={mentorNoteAction} submit="Save note" cols={2} fields={[
+            { name: 'studentId', label: 'Mentee', type: 'select', required: true, options: mentees.map((m) => ({ value: m.student!.id, label: m.student!.fullName })) },
+            { name: 'kind', label: 'Kind', type: 'select', options: [{ value: 'one_to_one', label: 'Weekly one-to-one' }, { value: 'note', label: 'Note' }, { value: 'parent_call', label: 'Parent call' }] },
+            { name: 'note', label: 'Note', type: 'textarea', required: true, wide: true, rows: 3, maxLength: 2000 },
+            { name: 'shareStudent', label: 'Share with student (off = private to staff)', type: 'checkbox' },
+            { name: 'share', label: 'Include in the Sunday parent report', type: 'checkbox' },
+          ]} />
+          <p className="mt-2 text-xs text-muted">Wellbeing check-ins and flags are never shown to the student.</p>
+        </Panel>
+      )}
 
       <Panel title={`Mentor meetings${meetings.requests.length ? ` · ${meetings.requests.length} request${meetings.requests.length > 1 ? 's' : ''} waiting` : ''}`}>
         <div className="grid gap-5 lg:grid-cols-2">

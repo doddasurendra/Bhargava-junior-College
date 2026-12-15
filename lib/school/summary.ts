@@ -61,6 +61,7 @@ export async function summary(user: Staff, today = todayIST()) {
     for (const r of regs) for (const m of Object.values(r.data.marks)) {
       marked++;
       if (m === 'present' || m === 'late') present++;
+      else if (m === 'half_day') present += 0.5;
     }
     out.push({ area: 'Academics', href: '/crm/academics/overview', tiles: [
       { label: 'Students', value: String(students.length) },

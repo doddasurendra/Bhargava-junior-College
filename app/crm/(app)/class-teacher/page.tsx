@@ -4,7 +4,10 @@ import { QuickForm } from '@/components/crm/QuickForm';
 import { Empty, Panel } from '@/components/crm/ui';
 import { requireStaff } from '@/lib/crm/auth';
 import { addDays, formatDate, todayIST } from '@/lib/dates';
-import { batchRegisters } from '@/lib/school/academics';
+import { batchRegisters, batchTests } from '@/lib/school/academics';
+import { overallRemarksAction, sectionNoticeAction } from '@/app/crm/teaching-actions';
+import { ActionForm, Submit } from '@/components/crm/forms';
+import { overallRemarks } from '@/lib/teaching/marks';
 import { leaveQueue } from '@/lib/school/backoffice';
 import { allBatches, studentsById } from '@/lib/school/common';
 import { attendanceSummary } from '@/lib/school/logic';
@@ -15,7 +18,7 @@ export const dynamic = 'force-dynamic';
 const SHORTAGE = 75;
 
 /** A class teacher's own sections: overview, attendance shortage list and leave approvals (existing data and actions). */
-export default async function ClassTeacherPage() {
+export default async function ClassTeacherPage({ searchParams }: { searchParams: { remarks?: string } }) {
   const user = await requireStaff('attendance.mark');
   const today = todayIST();
   const [batches, byId, leave] = await Promise.all([allBatches(), studentsById(), leaveQueue(user)]);
@@ -37,6 +40,11 @@ export default async function ClassTeacherPage() {
   }));
   const sectionStudents = new Set(mine.flatMap((b) => b.data.studentIds));
   const myLeave = leave.filter((l) => sectionStudents.has(l.studentId));
+  // report-card overall remarks: exams of my sections
+  const exams = (await Promise.all(mine.map(async (b) => (await batchTests(b.id)).map((t) => ({ ...t, section: b.data.name }))))).flat().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 20);
+  const exam = exams.find((e) => e.id === searchParams.remarks) ?? null;
+  const overall = exam ? await overallRemarks(exam.id) : new Map<string, string>();
+  const examBatch = exam ? mine.find((b) => b.id === exam.batchId) : null;
 
   return (
     <div className="max-w-4xl space-y-5">
@@ -90,6 +98,38 @@ export default async function ClassTeacherPage() {
               </li>
             ))}
           </ul>
+        )}
+      </Panel>
+      <Panel title="Section notice">
+        <QuickForm action={sectionNoticeAction} submit="Post notice" cols={2} fields={[
+          { name: 'batchId', label: 'Section', type: 'select', required: true, options: mine.map((b) => ({ value: b.id, label: b.data.name })) },
+          { name: 'title', label: 'Title', type: 'text', required: true, maxLength: 140 },
+          { name: 'body', label: 'Notice', type: 'textarea', required: true, wide: true, rows: 3, maxLength: 4000 },
+        ]} />
+        <p className="mt-2 text-xs text-muted">Students of the section see it in Notices with an app notification; parents see it in their Notices.</p>
+      </Panel>
+
+      <Panel title="Report card: overall remark">
+        {exams.length === 0 ? <Empty>No exams for your section yet.</Empty> : (
+          <>
+            <form method="get" className="mb-3 flex flex-wrap items-end gap-2">
+              <select name="remarks" defaultValue={exam?.id ?? ''} className="input"><option value="" disabled>Choose exam…</option>{exams.map((e) => <option key={e.id} value={e.id}>{e.title} · {e.section}</option>)}</select>
+              <button className="btn-outline py-1.5 text-sm">Open</button>
+            </form>
+            {exam && examBatch && (
+              <ActionForm action={overallRemarksAction} reset={false} className="space-y-2">
+                <input type="hidden" name="testId" value={exam.id} />
+                {examBatch.data.studentIds.map((sid) => (
+                  <label key={sid} className="grid gap-1 text-sm sm:grid-cols-[14rem_1fr] sm:items-center">
+                    <span>{byId.get(sid)?.fullName ?? 'Student'}</span>
+                    <input name={`r:${sid}`} defaultValue={overall.get(sid) ?? ''} maxLength={500} className="input py-1 text-sm" aria-label={`Overall remark for ${byId.get(sid)?.fullName ?? 'student'}`} />
+                  </label>
+                ))}
+                <Submit className="btn-primary py-1.5 text-sm">Save remarks</Submit>
+                <p className="text-xs text-muted">Shown on the student’s report card once the exam’s results are published.</p>
+              </ActionForm>
+            )}
+          </>
         )}
       </Panel>
     </div>

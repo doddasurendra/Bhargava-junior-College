@@ -16,6 +16,11 @@ import { AppNav } from './AppNav';
 import { LiveRefresh } from '@/components/LiveRefresh';
 import { ChatWidget } from '@/components/ChatWidget';
 import { getContent } from '@/lib/cms';
+import { AppBell } from '@/components/teaching/AppLive';
+import { topicFor, unreadCount } from '@/lib/teaching/notify';
+import { releaseDue } from '@/lib/teaching/service';
+import { tt } from '@/lib/teaching/i18n';
+import { usingSupabase } from '@/lib/crm/repo';
 
 export const metadata: Metadata = { title: { default: 'Student & Parent app', template: '%s · Bhargava' }, robots: { index: false } };
 export const dynamic = 'force-dynamic';
@@ -34,6 +39,12 @@ export default async function AppShell({ children }: { children: ReactNode }) {
   const parentOff = p?.kind === 'parent' && parentBlocked(headers().get('x-bjc-path'));
   const lang = getLang();
   const { fees, bsat, hostel } = await getContent();
+  // the bell: notifications for a student or a parent (scheduled notes/DPPs whose time has come are released first)
+  const me = !pending && (p?.kind === 'student' || p?.kind === 'parent') ? { audience: p.kind, studentId: p.studentId } : null;
+  const audience = me?.audience ?? null;
+  if (me) await releaseDue().catch((e) => console.error('[app] release', (e as Error).message));
+  const unread = me ? await unreadCount(me.audience, me.studentId).catch(() => 0) : 0;
+  const realtime = me && usingSupabase() && process.env.SUPABASE_ANON_KEY ? { url: process.env.SUPABASE_URL!, key: process.env.SUPABASE_ANON_KEY, topic: topicFor(me.audience, me.studentId) } : null;
   return (
     <div className="mx-auto min-h-screen max-w-md bg-bg pb-40">
       <header className="sticky top-0 z-30 border-b border-line bg-surface/95 px-4 py-3 shadow-[0_1px_8px_rgba(21,28,54,0.04)] backdrop-blur print:hidden">
@@ -47,6 +58,7 @@ export default async function AppShell({ children }: { children: ReactNode }) {
               {p?.kind === 'parent' ? `Parent view · ${p.collegeId}` : p?.kind === 'student' ? (pending ? 'Student · verification pending' : `Student · ${p.collegeId}`) : p?.kind === 'applicant' ? 'Admission in progress' : p?.kind === 'alumni' ? 'Alumni' : 'No linked student'}
             </p>
           </div>
+          {audience && <AppBell initial={unread} label={tt(lang, 'notifications')} realtime={realtime} />}
           <form action={logoutAction}>
             <button className="rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold text-ink hover:border-maroon/40 hover:text-maroon">Sign out</button>
           </form>

@@ -67,10 +67,10 @@ export function weakChapters(byChapter: Scored['byChapter'], min = 2) {
     .sort((a, b) => a.accuracy - b.accuracy);
 }
 
-export type AttendanceMark = 'present' | 'absent' | 'late' | 'leave';
+export type AttendanceMark = 'present' | 'absent' | 'late' | 'leave' | 'half_day';
 
 export function attendanceSummary(registers: { date: string; marks: Record<string, AttendanceMark> }[], studentId: string) {
-  const s = { present: 0, absent: 0, late: 0, leave: 0, days: 0, pct: null as number | null, absentDates: [] as string[] };
+  const s = { present: 0, absent: 0, late: 0, leave: 0, half_day: 0, days: 0, pct: null as number | null, absentDates: [] as string[] };
   for (const r of registers) {
     const m = r.marks[studentId];
     if (!m) continue;
@@ -78,9 +78,9 @@ export function attendanceSummary(registers: { date: string; marks: Record<strin
     s[m]++;
     if (m === 'absent') s.absentDates.push(r.date);
   }
-  // late counts as attended; approved leave is excluded from the denominator
+  // late counts as attended, a half day as half; approved leave is excluded from the denominator
   const counted = s.days - s.leave;
-  s.pct = counted > 0 ? Math.round(((s.present + s.late) / counted) * 100) : null;
+  s.pct = counted > 0 ? Math.round(((s.present + s.late + s.half_day / 2) / counted) * 100) : null;
   return s;
 }
 

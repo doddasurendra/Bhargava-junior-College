@@ -17,7 +17,7 @@ const ICON: Record<string, string> = {
 type Kind = 'parent' | 'student' | 'pending' | 'applicant' | 'alumni' | null;
 
 const NAV: Record<string, { href: string; label: string; icon: string }[]> = {
-  student: [{ href: '/app', label: 'Home', icon: 'home' }, { href: '/app/record', label: 'My record', icon: 'chart' }, { href: '/app/openbook', label: 'Open Book', icon: 'study' }, { href: '/app/tests', label: 'Tests', icon: 'test' }, { href: '/app/knowledge', label: 'Knowledge', icon: 'doc' }, { href: '/app/doubts', label: 'Doubts', icon: 'chat' }, { href: '/app/more', label: 'More', icon: 'more' }],
+  student: [{ href: '/app', label: 'Home', icon: 'home' }, { href: '/app/record', label: 'My record', icon: 'chart' }, { href: '/app/openbook', label: 'Open Book', icon: 'study' }, { href: '/app/dpp', label: 'DPPs', icon: 'test' }, { href: '/app/knowledge', label: 'Knowledge', icon: 'doc' }, { href: '/app/doubts', label: 'Doubts', icon: 'chat' }, { href: '/app/more', label: 'More', icon: 'more' }],
   parent: [{ href: '/app', label: 'Home', icon: 'home' }, { href: '/app/record', label: 'Record', icon: 'chart' }, { href: '/app/fees', label: 'Fees', icon: 'fees' }, { href: '/app/notices', label: 'Notices', icon: 'doc' }, { href: '/app/more', label: 'More', icon: 'more' }],
   applicant: [{ href: '/app', label: 'Status', icon: 'home' }, { href: '/app/apply', label: 'Apply', icon: 'doc' }, { href: '/app/documents', label: 'Documents', icon: 'study' }, { href: '/app/more', label: 'More', icon: 'more' }],
   alumni: [{ href: '/app', label: 'Home', icon: 'home' }, { href: '/app/alumni', label: 'Alumni', icon: 'star' }, { href: '/app/more', label: 'More', icon: 'more' }],

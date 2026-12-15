@@ -49,6 +49,12 @@ export async function markSubjectAttendance(user: Staff, batchId: string, date: 
   }
   const corrections = [...(existing?.data.corrections ?? []), ...(changes.length ? [{ at: new Date().toISOString(), by: user.id, changes }] : [])].slice(-100);
   await subjectAttendance.put(store(), { batchId, date, subject, marks: clean, remarks: notes, markedBy: existing?.data.markedBy ?? user.id, corrections }, existing?.id);
+  // absent in a period → the parent app alert (once per student per date, shared with the day register's alert)
+  const { notifyParentsAbsent } = await import('./academics');
+  const byId = await studentsById();
+  for (const [sid, m] of Object.entries(clean)) if (m === 'absent' && existing?.data.marks[sid] !== 'absent') await notifyParentsAbsent(sid, byId.get(sid)?.fullName ?? 'Your child', date, `${b.data.name}, ${subject}`);
+  const { refreshApps } = await import('../teaching/notify');
+  await refreshApps(b.data.studentIds).catch(() => undefined);
   return { corrected: existing ? changes.length : null, requested: 0 };
 }
 
@@ -128,9 +134,9 @@ export async function attendanceAnalytics(user: Staff, f: AttendanceFilter) {
     }
   }
   const tally = (rs: typeof regs) => {
-    const t = { present: 0, absent: 0, late: 0, leave: 0 };
+    const t = { present: 0, absent: 0, late: 0, leave: 0, half_day: 0 };
     for (const r of rs) for (const m of Object.values(r.marks)) t[m]++;
-    return { ...t, pct: pct(t.present + t.late, t.present + t.late + t.absent) };
+    return { ...t, pct: pct(t.present + t.late + t.half_day / 2, t.present + t.late + t.absent + t.half_day) };
   };
   // today (always the daily register)
   const todayRegs = f.subject ? [] : regs.filter((r) => r.date === today);
@@ -148,13 +154,13 @@ export async function attendanceAnalytics(user: Staff, f: AttendanceFilter) {
     return { id: sid, name: s.fullName, collegeId: s.collegeId ?? '', batch: batchOfStudent.get(sid) ?? '', ...a };
   }).sort((a, b) => (a.pct ?? 101) - (b.pct ?? 101));
   // subject-wise comparison (always computed across subject registers in range)
-  const subj = new Map<string, { present: number; absent: number; late: number; leave: number }>();
+  const subj = new Map<string, { present: number; absent: number; late: number; leave: number; half_day: number }>();
   for (const b of bs) for (const r of await subjectAttendance.list(store(), { k1: b.id, k2From: f.from, k2To: f.to })) {
-    const t = subj.get(r.data.subject) ?? { present: 0, absent: 0, late: 0, leave: 0 };
+    const t = subj.get(r.data.subject) ?? { present: 0, absent: 0, late: 0, leave: 0, half_day: 0 };
     for (const m of Object.values(r.data.marks)) t[m]++;
     subj.set(r.data.subject, t);
   }
-  const subjectWise = [...subj].map(([subject, t]) => ({ subject, ...t, pct: pct(t.present + t.late, t.present + t.late + t.absent) })).sort((a, b) => a.subject.localeCompare(b.subject));
+  const subjectWise = [...subj].map(([subject, t]) => ({ subject, ...t, pct: pct(t.present + t.late + t.half_day / 2, t.present + t.late + t.absent + t.half_day) })).sort((a, b) => a.subject.localeCompare(b.subject));
   return {
     threshold, from: f.from, to: f.to, today,
     totalStudents: studentIds.length,

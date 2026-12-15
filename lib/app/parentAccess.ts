@@ -5,7 +5,8 @@ import { college } from '@/content/college';
  * stay for students; for a parent profile the app layout refuses them on the server, even by typed URL.
  * To reach the college, a parent is shown only the admin office number.
  */
-export const PARENT_BLOCKED = ['/app/knowledge', '/app/messages'] as const;
+/** + notes and DPPs (Dec 2026, Teaching Staff publishing): parents get results, absences and the DPP-missed summary only */
+export const PARENT_BLOCKED = ['/app/knowledge', '/app/messages', '/app/study', '/app/dpp'] as const;
 
 export function parentBlocked(path: string | null | undefined): boolean {
   if (!path) return false;

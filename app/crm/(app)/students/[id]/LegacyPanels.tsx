@@ -182,11 +182,12 @@ export async function LegacyPanels({ params }: { params: { id: string } }) {
         <div id="mentor" className="grid gap-5 xl:grid-cols-2">
           <Panel title="Mentor notes">
             {file.notes.length === 0 ? <Empty>No notes yet.</Empty> : (
-              <ul className="mb-3 space-y-2 text-sm">{file.notes.sort((a, b) => b.date.localeCompare(a.date)).map((n, i) => <li key={i}><span className="text-xs text-muted">{formatDate(n.date, { day: 'numeric', month: 'short' })} · {n.kind.replace('_', ' ')}{n.shareWithParent ? ' · shared with parent' : ''}</span><p>{n.note}</p></li>)}</ul>
+              <ul className="mb-3 space-y-2 text-sm">{file.notes.sort((a, b) => b.date.localeCompare(a.date)).map((n, i) => <li key={i}><span className="text-xs text-muted">{formatDate(n.date, { day: 'numeric', month: 'short' })} · {n.kind.replace('_', ' ')}{n.shareWithParent ? ' · shared with parent' : ''}{n.shareWithStudent ? ' · shared with student' : ' · private to staff'}</span><p>{n.note}</p></li>)}</ul>
             )}
             <QuickForm action={mentorNoteAction} submit="Add note" fields={[
               { name: 'studentId', type: 'hidden', value: s.id },
               { name: 'kind', label: 'Kind', type: 'select', options: [{ value: 'one_to_one', label: 'Weekly one-to-one' }, { value: 'note', label: 'Note' }, { value: 'parent_call', label: 'Parent call' }] },
+              { name: 'shareStudent', label: 'Share with student (off = private to staff)', type: 'checkbox' },
               { name: 'share', label: 'Include in the Sunday parent report', type: 'checkbox' },
               { name: 'note', label: 'Note', type: 'textarea', required: true, wide: true },
             ]} />

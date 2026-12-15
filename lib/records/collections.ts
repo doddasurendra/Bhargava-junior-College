@@ -106,7 +106,8 @@ export const timetable = collection({
 
 export const EXAM_TYPES = ['unit_test', 'weekly', 'monthly', 'quarterly', 'half_yearly', 'pre_final', 'final', 'jee_main_practice', 'jee_advanced_practice', 'neet_practice', 'other'] as const;
 export const EXAM_TYPE_LABEL: Record<(typeof EXAM_TYPES)[number], string> = { unit_test: 'Unit test', weekly: 'Weekly test', monthly: 'Monthly exam', quarterly: 'Quarterly exam', half_yearly: 'Half-yearly exam', pre_final: 'Pre-final exam', final: 'Final exam', jee_main_practice: 'JEE Main practice', jee_advanced_practice: 'JEE Advanced practice', neet_practice: 'NEET practice', other: 'Other test' };
-export const ATTENDANCE = ['present', 'absent', 'late', 'leave'] as const;
+/** half_day counts as half a day attended (Dec 2026, Teaching Staff attendance) */
+export const ATTENDANCE = ['present', 'absent', 'late', 'leave', 'half_day'] as const;
 /** One register per batch per day (per period if several are taken). */
 export const attendance = collection({
   name: 'attendance',
@@ -198,6 +199,8 @@ export const tests = collection({
     examType: z.enum(EXAM_TYPES).default('other'),
     questions: z.array(question).max(200).default([]),
     published: z.boolean(),
+    /** subjects a teacher has published ("Publish results"); the whole test is published when all are */
+    publishedSubjects: z.array(text(40)).max(6).default([]),
     createdBy: id,
   }),
   k1: (d) => d.batchId,
@@ -220,6 +223,8 @@ export const testResults = collection({
     startedAt: z.string().nullable().default(null),
     submittedAt: z.string(),
     enteredBy: z.string().nullable().default(null),
+    /** subjects the student was absent for ("AB" in the marks grid); left out of ranks */
+    absentSubjects: z.array(z.string().max(40)).max(6).default([]),
   }),
   k1: (d) => d.testId,
   k2: (d) => d.studentId,
@@ -384,7 +389,7 @@ export const mentorMeetings = collection({
 
 export const mentorNotes = collection({
   name: 'mentor_notes',
-  schema: z.object({ studentId: id, mentorId: id, date: isoDate, kind: z.enum(['one_to_one', 'note', 'parent_call']), note: text(2000), shareWithParent: z.boolean() }),
+  schema: z.object({ studentId: id, mentorId: id, date: isoDate, kind: z.enum(['one_to_one', 'note', 'parent_call']), note: text(2000), shareWithParent: z.boolean(), /** default off = private to staff */ shareWithStudent: z.boolean().default(false) }),
   k1: (d) => d.studentId,
   k2: (d) => d.date,
 });

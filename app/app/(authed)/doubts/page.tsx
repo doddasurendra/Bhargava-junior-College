@@ -7,16 +7,16 @@ import { studentDoubts } from '@/lib/school/academics';
 
 export const metadata = { title: 'Doubts' };
 
-export default async function DoubtsPage() {
+export default async function DoubtsPage({ searchParams }: { searchParams: { subject?: string; q?: string } }) {
   const { p } = await requireStudent();
   const list = await studentDoubts(p.studentId);
   return (
     <div className="space-y-4">
       <h1 className="font-display text-2xl text-heading">Ask a doubt</h1>
       <section className="card p-4">
-        <QuickForm action={askDoubtAction} submit="Send to my teachers" cols={1} fields={[
-          { name: 'subject', label: 'Subject', type: 'select', options: SUBJECTS.map((s) => ({ value: s, label: s })) },
-          { name: 'text', label: 'Your doubt', type: 'textarea', required: true, rows: 4 },
+        <QuickForm action={askDoubtAction} submit="Send to my subject teacher" cols={1} fields={[
+          { name: 'subject', label: 'Subject', type: 'select', defaultValue: (SUBJECTS as readonly string[]).includes(searchParams.subject ?? '') ? searchParams.subject : undefined, options: SUBJECTS.map((s) => ({ value: s, label: s })) },
+          { name: 'text', label: 'Your doubt', type: 'textarea', required: true, rows: 4, defaultValue: searchParams.q?.slice(0, 600) },
         ]} />
       </section>
       <ul className="space-y-2">

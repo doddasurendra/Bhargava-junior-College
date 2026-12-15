@@ -60,12 +60,17 @@ export async function myMentees(user: Staff) {
   return rows.filter((r) => r.student).sort((a, b) => b.warnings.length - a.warnings.length || a.student!.fullName.localeCompare(b.student!.fullName));
 }
 
-export async function addMentorNote(user: Staff, input: { studentId: string; kind: 'one_to_one' | 'note' | 'parent_call'; note: string; shareWithParent: boolean }) {
+export async function addMentorNote(user: Staff, input: { studentId: string; kind: 'one_to_one' | 'note' | 'parent_call'; note: string; shareWithParent: boolean; shareWithStudent?: boolean }) {
   if (!can(user, 'mentor.notes')) throw new SchoolError('You do not have permission to do this.');
   await requireSeesStudent(user, input.studentId);
   // Teaching Staff: mentor notes only for their own mentees or students of the section they are class teacher of
   if (user.roles[0] === 'teaching_staff' && !(await mentorsStudent(user.id, input.studentId))) throw new SchoolError('You do not have permission to do this: this student is not your mentee or in your class.');
-  return mentorNotes.put(store(), { ...input, mentorId: user.id, date: todayIST() });
+  const rec = await mentorNotes.put(store(), { ...input, shareWithStudent: input.shareWithStudent ?? false, mentorId: user.id, date: todayIST() });
+  if (rec.data.shareWithStudent) {
+    const { notify } = await import('../teaching/notify');
+    await notify('student', [input.studentId], { kind: 'mentor', title: 'Your mentor shared a note with you', href: '/app/mentor', ref: `mentornote:${rec.id}` }).catch(() => undefined);
+  }
+  return rec;
 }
 
 /** Monthly stress check-in. A low score asks for a private parent call (§6.5), never a public list. */
@@ -211,6 +216,11 @@ export async function sendWeeklyReports(today = todayIST()) {
     }
   }
   return counts;
+}
+
+/** Notes the mentor shared with the student ("Share with student" on). Wellbeing check-ins and flags are never included. */
+export async function notesForStudent(studentId: string) {
+  return (await mentorNotes.list(store(), { k1: studentId })).filter((n) => n.data.shareWithStudent).map((n) => ({ date: n.data.date, kind: n.data.kind, note: n.data.note })).sort((a, b) => b.date.localeCompare(a.date));
 }
 
 /** Notes the mentor chose to share, for the parent app. */
