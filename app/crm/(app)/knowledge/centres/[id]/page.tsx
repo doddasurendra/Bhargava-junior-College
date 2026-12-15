@@ -6,6 +6,7 @@ import { Empty, Panel, Stat } from '@/components/crm/ui';
 import { AskBox } from '@/components/kb/client';
 import { AccessPill, SamplePill, StatusPill } from '@/components/kb/ui';
 import { requireStaff } from '@/lib/crm/auth';
+import { allowedHref } from '@/lib/crm/roleRoutes';
 import { can } from '@/lib/crm/permissions';
 import { getLang } from '@/lib/i18n-server';
 import { ASSISTANT_INFO, assistantsFor, type AssistantId } from '@/lib/kb/ai';
@@ -98,7 +99,7 @@ export default async function CentrePage({ params, searchParams }: { params: { i
       <div className="grid gap-4 md:grid-cols-2">
         {[...c.topics.map((tp) => ({ key: tp.key as string | null, tp })), ...(other.a.length || other.f.length ? [{ key: null, tp: null }] : [])].map(({ key, tp }) => {
           const { a, f } = byTopic(key);
-          const link = tp?.crm ?? tp?.site ?? null;
+          const link = allowedHref(user.roles[0], tp?.crm) ?? tp?.site ?? null; // no links into pages this role doesn't use
           return (
             <section key={key ?? 'other'} className="rounded-2xl border border-line bg-surface p-4">
               <div className="flex flex-wrap items-start justify-between gap-2">

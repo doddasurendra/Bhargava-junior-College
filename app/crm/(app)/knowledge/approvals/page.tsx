@@ -4,6 +4,7 @@ import { ActionButton } from '@/components/crm/QuickForm';
 import { Empty, Panel, Stat } from '@/components/crm/ui';
 import { AccessPill, StatusPill } from '@/components/kb/ui';
 import { requireStaff } from '@/lib/crm/auth';
+import { allowedHref } from '@/lib/crm/roleRoutes';
 import { can } from '@/lib/crm/permissions';
 import { formatDate } from '@/lib/dates';
 import { getLang } from '@/lib/i18n-server';
@@ -42,8 +43,8 @@ export default async function ApprovalsPage() {
         <Stat label="KB articles" value={pa.length} tone={pa.length ? 'warn' : 'good'} />
         <Stat label="KB documents" value={pf.length} tone={pf.length ? 'warn' : 'good'} />
         <Stat label="Staff leave" value={staffLeave.length} href="/crm/leave" />
-        <Stat label="Student leave" value={kidsLeave.length} href="/crm/academics" />
-        <Stat label="Out-passes" value={pendingOut.length} href="/crm/hostel" />
+        <Stat label="Student leave" value={kidsLeave.length} href={allowedHref(user.roles[0], '/crm/academics')} />
+        <Stat label="Out-passes" value={pendingOut.length} href={allowedHref(user.roles[0], '/crm/hostel')} />
         <Stat label="Purchases" value={purchases.length} />
       </div>
       <Panel title={`KB articles waiting (${pa.length})`}>

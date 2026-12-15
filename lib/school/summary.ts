@@ -1,4 +1,5 @@
 import 'server-only';
+import { isBlockedFor } from '../crm/roleRoutes';
 import { can } from '../crm/permissions';
 import { getCrmRepo } from '../crm/repo';
 import { followUp } from '../crm/rules';
@@ -101,5 +102,6 @@ export async function summary(user: Staff, today = todayIST()) {
   }
 
   const ev = (await listEvents(today)).upcoming.slice(0, 5);
-  return { sections: out, events: ev };
+  // a role that no longer uses a page (lib/crm/roleRoutes.ts) doesn't get its summary card either
+  return { sections: out.filter((x) => !isBlockedFor(user.roles[0], x.href)), events: ev };
 }

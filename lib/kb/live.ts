@@ -1,4 +1,5 @@
 import 'server-only';
+import { isBlockedFor } from '../crm/roleRoutes';
 import { getCrmRepo } from '../crm/repo';
 import { can } from '../crm/permissions';
 import type { Staff } from '../crm/types';
@@ -224,7 +225,7 @@ export async function liveFor(user: Staff, centre: string, opts: { dept?: Depart
       break;
     }
   }
-  return { tiles, tables };
+  return { tiles: tiles.filter((t) => !t.href || !isBlockedFor(user.roles[0], t.href)), tables };
 }
 
 /** The family's own child (app): a compact version of the same live data. */

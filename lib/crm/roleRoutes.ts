@@ -30,4 +30,9 @@ export function isBlockedFor(role: Role | undefined, path: string | null | undef
   return (BLOCKED[role] ?? []).some((r) => under(p, r));
 }
 
+/** A link for this role, or null when it points at a page the role doesn't use (so cards and tiles drop it). */
+export function allowedHref<T extends string | null | undefined>(role: Role | undefined, href: T): T | undefined {
+  return href && isBlockedFor(role, href) ? undefined : href;
+}
+
 export const blockedRoutes = (role: Role) => [...(BLOCKED[role] ?? [])];
