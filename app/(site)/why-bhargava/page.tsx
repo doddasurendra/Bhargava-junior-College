@@ -20,11 +20,12 @@ const REASONS: { title: string; body: string; href: string }[] = [
   { title: `Batches of at most ${college.maxBatchSize}`, body: 'The cap is enforced by the system, so every student is seen and heard in class.', href: '/about' },
   { title: `A mentor for every ${college.mentorRatio} students`, body: 'A weekly one-to-one, a monthly wellbeing check-in and a private call with parents when something slips.', href: '/about' },
   { title: 'Track your admission like a parcel', body: 'Every step from enquiry to College ID, with the person responsible and the date.', href: '/track' },
-  { title: 'A hostel parents can see into', body: 'Biometric check-in and check-out with a WhatsApp alert to parents, and the mess menu in the app.', href: '/hostel' },
-  { title: 'Practice that adapts', body: 'Auto-marked practice with worked solutions, weekly goals, streaks and a teacher who sees exactly where each student needs help.', href: '/app/login' },
-  { title: 'Weekly parent report', body: 'Every Sunday on WhatsApp: attendance, test trend and the mentor’s note.', href: '/parents' },
-  { title: 'Results you can verify', body: 'Each topper card links to the official scorecard. We never promise ranks or seats.', href: '/results' },
-  { title: 'Answers any time', body: 'The AI admission assistant answers in English, తెలుగు or हिंदी, by text or voice, and hands you to a counsellor when needed.', href: '/contact' },
+  { title: 'A hostel parents can see into', body: 'Biometric check-in and check-out with a WhatsApp alert to parents, and the mess menu in Bhargava Portal.', href: '/hostel' },
+  { title: 'Daily Practice Papers (DPPs) that adapt', body: 'Auto-marked practice with worked solutions, weekly goals, streaks and instant feedback from teachers.', href: '/open-book' },
+  { title: 'Weekly parent report', body: 'Regular attendance, test trend and mentor notes delivered directly to parents.', href: '/parents' },
+  { title: 'Results you can verify', body: 'Every achievement card links to verified proof. We never promise ranks or seats.', href: '/results' },
+  { title: 'Knowledge Base (22 Centres)', body: 'Verified answers across admissions, fees, hostel, syllabus, exams and student support in English, తెలుగు and हिंदी.', href: '/knowledge-base' },
+  { title: 'Open Book — AI Digital Library', body: 'Official NCERT & Telugu Akademi books, previous JEE/NEET/EAPCET papers, flashcards and AI-guided practice.', href: '/open-book' },
 ];
 
 export default function WhyBhargavaPage() {

@@ -7,33 +7,73 @@ import { LangSwitch, MobileMenu, NavDropdown, NavLink, ThemeToggle } from './Hea
 import { PlatformBar } from './PlatformBar';
 import { Crest } from './ui';
 import type { Content } from '@/lib/cms/blocks';
+import { admissionsHref, portalHref } from '@/lib/portalLinks';
 
 function navItems(t: ReturnType<typeof getDict>) {
   return [
-    { href: '/results', label: t.nav.results },
+    { href: '/about', label: t.nav.about },
     { href: '/programs', label: t.nav.programs },
     { href: '/fees', label: t.nav.fees },
-    { href: '/scholarship', label: t.nav.scholarship },
+    { href: '/results', label: t.nav.results },
+    { href: '/campus', label: 'Campus & Facilities' },
     { href: '/hostel', label: t.nav.hostel },
-    { href: '/visit', label: t.nav.visit },
-    { href: '/parents', label: t.nav.parents },
-    { href: '/resources', label: t.nav.resources },
-    { href: '/about', label: t.nav.about },
+    { href: '/campus-life', label: 'Sports & Wellbeing' },
+    { href: '/faculty', label: 'Faculty' },
+    { href: '/why-bhargava', label: 'Why Bhargava' },
+    { href: '/syllabus', label: 'Syllabus' },
+    { href: '/knowledge-base', label: 'Knowledge Base' },
+    { href: '/open-book', label: 'Open Book' },
+    { href: '/parent-counselling', label: 'Parent Counselling' },
+    { href: '/news', label: 'News & Media' },
+    { href: '/alumni', label: 'Alumni' },
     { href: '/contact', label: t.nav.contact },
   ];
 }
 
 type MenuEntry = { href: string; label: string } | { label: string; children: { href: string; label: string }[] };
-/** Desktop menu: Admissions and Student life as dropdowns; every page from navItems appears exactly once. (Summary removed from the public menu at the college's request, Dec 2026; staff open it from the staff portal.) */
-function mainMenu(items: { href: string; label: string }[], t: ReturnType<typeof getDict>): MenuEntry[] {
-  const by = (h: string) => items.find((i) => i.href === h)!;
-  const pick = (hs: string[]) => hs.map(by);
+/** Saveetha-style clean institutional top menu with mega-style dropdown groups. */
+function mainMenu(_items: { href: string; label: string }[], t: ReturnType<typeof getDict>): MenuEntry[] {
   return [
-    { label: t.navGroups.admissions, children: [...pick(['/programs', '/fees', '/scholarship', '/visit']), { href: '/track', label: t.track }] },
-    { label: t.navGroups.life, children: pick(['/hostel', '/parents', '/resources']) },
-    by('/results'),
-    by('/about'),
-    by('/contact'),
+    {
+      label: t.nav.about,
+      children: [
+        { href: '/about', label: 'Society, Vision & Mission' },
+        { href: '/why-bhargava', label: 'Why Bhargava (10 Points)' },
+        { href: '/faculty', label: 'Faculty' },
+        { href: '/privacy', label: 'Policies & DPDP' },
+      ],
+    },
+    {
+      label: t.nav.programs,
+      children: [
+        { href: '/programs', label: 'All Programmes' },
+        { href: '/compare', label: 'Compare Programmes' },
+        { href: '/syllabus', label: 'Official Syllabus' },
+        { href: '/fees', label: 'Fees & Scholarships' },
+        { href: '/mock-test', label: 'Mock Test & Predictor' },
+      ],
+    },
+    {
+      label: 'Campus',
+      children: [
+        { href: '/campus', label: 'Campuses & Labs' },
+        { href: '/hostel', label: 'Boys’ & Girls’ Hostels' },
+        { href: '/campus-life', label: 'Sports, Yoga & Wellbeing' },
+        { href: '/news', label: 'News & Media' },
+        { href: '/alumni', label: 'Alumni' },
+      ],
+    },
+    {
+      label: 'Resources',
+      children: [
+        { href: '/knowledge-base', label: 'Knowledge Base (22 Centres)' },
+        { href: '/open-book', label: 'Open Book Digital Library' },
+        { href: '/parent-counselling', label: 'Parent Counselling Guide' },
+        { href: '/resources', label: 'Free Study Resources' },
+      ],
+    },
+    { href: '/results', label: t.nav.results },
+    { href: '/contact', label: t.nav.contact },
   ];
 }
 
@@ -44,36 +84,42 @@ export function Header() {
   return (
     <>
       <PlatformBar />
-      <div className="bg-navy-950 text-xs text-white/80">
-        <div className="container-x flex items-center justify-between gap-3 py-2">
-          <p className="truncate">
+      <div className="bg-navy-950 text-xs text-white/85">
+        <div className="container-x flex flex-wrap items-center justify-between gap-2 py-2">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <span className="font-semibold text-gold-300">{t.admissionsOpen}</span>
-            <span className="hidden md:inline"> · {college.hoursShort}</span>
-          </p>
-          <div className="flex shrink-0 items-center gap-3">
-            <Link href="/login" className="rounded-full border border-gold/50 px-2.5 py-0.5 font-semibold text-gold-300 hover:bg-gold hover:text-navy-950">
-              Log in
-            </Link>
+            <a href={`mailto:${college.email}`} className="hidden hover:text-white lg:inline">
+              {college.email}
+            </a>
             {college.phones.map((p, i) => (
               <a key={p.tel} href={`tel:${p.tel}`} className={`font-mono hover:text-white ${i > 0 ? 'hidden sm:inline' : ''}`}>
                 {p.display}
               </a>
             ))}
+          </div>
+          <div className="flex shrink-0 items-center gap-2.5">
+            <Link href="/parent-counselling" className="hidden text-white/80 underline-offset-2 hover:text-white hover:underline md:inline">
+              Parent Counselling
+            </Link>
+            <a href={portalHref('/login')} className="rounded-full border border-gold/60 bg-gold/10 px-3 py-0.5 font-semibold text-gold-300 transition hover:bg-gold hover:text-navy-950">
+              Bhargava Portal Login ↗
+            </a>
+            <a href={admissionsHref('/apply')} className="hidden rounded-full bg-maroon px-3 py-0.5 font-semibold text-white transition hover:bg-maroon-600 sm:inline">
+              Apply / Admissions ↗
+            </a>
             <LangSwitch current={lang} label={t.language} />
           </div>
         </div>
       </div>
       <header className="sticky top-0 z-40 border-b border-line bg-surface/95 shadow-[0_1px_8px_rgba(21,28,54,0.04)] backdrop-blur supports-[backdrop-filter]:bg-surface/90">
-        <div className="container-x relative flex h-[76px] items-center justify-between gap-4 sm:h-[92px]">
+        <div className="container-x relative flex h-[76px] items-center justify-between gap-4 sm:h-[88px]">
           <Link href="/" className="group flex min-w-0 items-center gap-3 sm:gap-4" aria-label={`${college.name} — home`}>
-            {/* larger crest, same place; 512 px source keeps it sharp; subtle hover zoom */}
-            <Crest size={160} className="h-16 w-16 shrink-0 object-contain drop-shadow-sm transition-transform duration-200 ease-out group-hover:scale-[1.06] motion-reduce:transition-none motion-reduce:group-hover:scale-100 sm:h-20 sm:w-20" />
+            <Crest size={160} className="h-14 w-14 shrink-0 object-contain drop-shadow-sm transition-transform duration-200 ease-out group-hover:scale-[1.06] motion-reduce:transition-none motion-reduce:group-hover:scale-100 sm:h-16 sm:w-16" />
             <span className="min-w-0 leading-tight">
-              <span className="line-clamp-2 block font-display text-[16px] font-bold leading-tight text-heading sm:text-[17px] xl:max-w-[13rem] 2xl:max-w-none">{college.name}</span>
-              <span className="block truncate text-[11px] uppercase tracking-[0.16em] text-muted xl:hidden 2xl:block">Hyderabad · College Code {college.collegeCode}</span>
+              <span className="line-clamp-2 block font-display text-[16px] font-bold leading-tight text-heading sm:text-[18px]">{college.name}</span>
+              <span className="block truncate text-[11px] uppercase tracking-[0.15em] text-muted">Hyderabad · College Code {college.collegeCode}</span>
             </span>
           </Link>
-          {/* the public pages (the phone menu lists them all); two groups open as dropdowns */}
           <nav aria-label="Main" className="hidden items-center xl:flex">
             {mainMenu(items, t).map((m) =>
               'children' in m ? (
@@ -87,12 +133,12 @@ export function Header() {
           </nav>
           <div className="flex items-center gap-2">
             <ThemeToggle />
-            <Link href="/track" className="btn-outline hidden lg:inline-flex xl:hidden 2xl:inline-flex">
-              {t.track}
-            </Link>
-            <Link href="/contact#enquire" className="btn-primary hidden sm:inline-flex">
-              {t.enquire}
-            </Link>
+            <a href={portalHref('/login')} className="btn-outline hidden lg:inline-flex xl:hidden 2xl:inline-flex">
+              Portal Login ↗
+            </a>
+            <a href={admissionsHref('/apply')} className="btn-primary hidden sm:inline-flex">
+              Apply 2027 ↗
+            </a>
             <MobileMenu items={items} track={t.track} enquire={t.enquire} menuLabel={t.menu} />
           </div>
         </div>
@@ -157,16 +203,20 @@ export function Footer({ social }: { social: Content['social'] }) {
               ['/admission-system', 'Our admission system'],
               ['/why-bhargava', 'Why Bhargava'],
               ['/fees', 'Fees & calculator'],
-              ['/scholarship', 'BSAT scholarship test'],
-              ['/visit', 'Book a campus visit'],
-              ['/track', 'Track your admission'],
-              ['/apply', 'Apply online'],
+              ['/compare', 'Compare programmes'],
+              ['/syllabus', 'Official syllabus'],
+              [admissionsHref('/scholarship'), 'BSAT scholarship test ↗'],
+              [admissionsHref('/visit'), 'Book a campus visit ↗'],
+              [admissionsHref('/track'), 'Track your admission ↗'],
+              [admissionsHref('/apply'), 'Apply online ↗'],
               ['/hostel', 'Hostel'],
             ].map(([href, label]) => (
               <li key={href}>
-                <Link href={href} className="hover:text-white">
-                  {label}
-                </Link>
+                {href.startsWith('http') ? (
+                  <a href={href} className="hover:text-white">{label}</a>
+                ) : (
+                  <Link href={href} className="hover:text-white">{label}</Link>
+                )}
               </li>
             ))}
           </ul>
@@ -176,22 +226,26 @@ export function Footer({ social }: { social: Content['social'] }) {
           <ul className="mt-3 space-y-2 text-sm">
             {[
               ['/results', 'Results'],
-              ['/resources', 'Free resources'],
+              ['/knowledge-base', 'Knowledge Base'],
+              ['/open-book', 'Open Book Library'],
               ['/mock-test', 'Free mock test'],
-              ['/predictor', 'Rank & college predictor'],
+              ['/predictor', 'Rank predictor (estimate)'],
               ['/campus', 'Campus & gallery'],
+              ['/campus-life', 'Sports & Wellbeing'],
               ['/faculty', 'Faculty'],
-              ['/blog', 'Blog & exam news'],
-              ['/parents', 'Parent corner'],
-              ['/downloads', 'Downloads'],
-              ['/careers', 'Careers'],
+              ['/news', 'News & Media'],
+              ['/alumni', 'Alumni'],
+              ['/parent-counselling', 'Parent Counselling'],
+              ['/privacy', 'Privacy, DPDP & Refund'],
               ['/about', 'About us'],
-              ['/login', 'Log in'],
+              [portalHref('/login'), 'Bhargava Portal Login ↗'],
             ].map(([href, label]) => (
               <li key={href}>
-                <Link href={href} className="hover:text-white">
-                  {label}
-                </Link>
+                {href.startsWith('http') ? (
+                  <a href={href} className="font-semibold text-gold-300 hover:text-white">{label}</a>
+                ) : (
+                  <Link href={href} className="hover:text-white">{label}</Link>
+                )}
               </li>
             ))}
           </ul>
@@ -256,11 +310,11 @@ export function Footer({ social }: { social: Content['social'] }) {
 export function MobileBar() {
   const t = getDict();
   const items = [
-    { href: '/visit', label: t.bar.visit, icon: 'M8 7V3m8 4V3M4 11h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z' },
+    { href: admissionsHref('/visit'), label: t.bar.visit, icon: 'M8 7V3m8 4V3M4 11h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z' },
     { href: '/fees', label: t.bar.fees, icon: 'M7 5h10M7 9h10M9 5c3 0 5 1.5 5 4s-2 4-5 4H7l7 6' },
     { href: `tel:${college.phones[0].tel}`, label: t.bar.call, icon: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2' },
     { href: whatsappLink(), label: t.bar.whatsapp, icon: 'M3 21l1.7-5A8.5 8.5 0 1 1 8 19.3L3 21Z' },
-    { href: '/contact#enquire', label: t.bar.enquire, icon: 'M4 6h16v10H8l-4 4V6Z' },
+    { href: portalHref('/login'), label: 'Login', icon: 'M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3' },
   ];
   return (
     <nav aria-label="Quick actions" data-floating-widget="quickbar" className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 backdrop-blur md:hidden">

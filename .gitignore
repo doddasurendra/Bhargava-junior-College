@@ -39,3 +39,7 @@ backups/
 
 # one-off: sets the Excel students' passwords (passwords live in .data/, never committed)
 tests/e2e/set-excel-passwords.spec.ts
+
+*login*details*
+
+*passwords*

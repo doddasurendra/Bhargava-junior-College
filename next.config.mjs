@@ -1,58 +1,47 @@
 /** @type {import('next').NextConfig} */
+const PORTAL_URL = (process.env.NEXT_PUBLIC_PORTAL_URL || 'https://bhargava-portal.vercel.app').replace(/\/$/, '');
+const ADMISSIONS_URL = (process.env.NEXT_PUBLIC_ADMISSIONS_URL || PORTAL_URL).replace(/\/$/, '');
+
 const securityHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
-  // microphone=(self): the AI Voice Agent and Open Book voice tutor may ask for the mic on this site only;
-  // camera=(self): the Open Book question scanner may use the camera on this site only (still blocked for embeds).
   { key: 'Permissions-Policy', value: 'camera=(self), microphone=(self), geolocation=()' },
 ];
 
 const nextConfig = {
   poweredByHeader: false,
-  // NEXT_DIST_DIR lets a production build run while `next dev` holds .next (default unchanged).
   distDir: process.env.NEXT_DIST_DIR || '.next',
   reactStrictMode: true,
-  // CSV lead imports and Knowledge Hub replace/import forms post files to server actions. Vercel itself caps a
-  // request at 4.5 MB, so large KB uploads go straight to Supabase Storage with a signed URL (/api/kb/upload/sign).
   experimental: { serverActions: { bodySizeLimit: '52mb' }, serverComponentsExternalPackages: ['unpdf'] },
-  // Route names from the brief (§10) that map onto pages already built under other paths.
+  // Public website holds NO logins. All authentication, dashboards and admissions forms live on Bhargava Portal.
   async redirects() {
-    const alias = (source, destination) => ({ source, destination, permanent: false });
+    const alias = (source, destination, permanent = false) => ({ source, destination, permanent });
     return [
-      alias('/vision', '/about#vision'),
-      alias('/courses', '/programs'),
-      alias('/courses/:slug', '/programs/:slug'),
-      alias('/bsat', '/scholarship'),
-      alias('/dashboard', '/crm'),
-      alias('/dashboard/management', '/crm/dashboard'),
-      alias('/dashboard/crm', '/crm/leads'),
-      alias('/dashboard/crm/:id', '/crm/leads/:id'),
-      alias('/dashboard/followups', '/crm'),
-      alias('/dashboard/visits', '/crm/visits'),
-      alias('/dashboard/verification', '/crm/verification'),
-      alias('/dashboard/students', '/crm/students'),
-      alias('/dashboard/attendance', '/crm/academics'),
-      alias('/dashboard/exams', '/crm/academics'),
-      alias('/dashboard/fees', '/crm/accounts'),
-      alias('/dashboard/notices', '/crm/notices'),
-      alias('/dashboard/hostel', '/crm/hostel'),
-      alias('/dashboard/transport', '/crm/transport'),
-      alias('/dashboard/users', '/crm/staff'),
-      alias('/dashboard/ai-assistant', '/crm/college-assistant'),
-      alias('/dashboard/practice', '/crm/practice'),
-      alias('/dashboard/summary', '/crm/summary'),
-      alias('/dashboard/syllabus', '/crm/syllabus'),
-      alias('/dashboard/knowledge-base', '/crm/cms/knowledgeBase'),
-      alias('/dashboard/doubts', '/crm/academics/my-classes'),
-      alias('/student', '/app'),
-      alias('/parent', '/app'),
+      alias('/vision', '/about#vision', true),
+      alias('/courses', '/programs', true),
+      alias('/courses/:slug', '/programs/:slug', true),
+      // Auth & Smart Campus -> Bhargava Portal
+      alias('/login', `${PORTAL_URL}/login`),
+      alias('/app', `${PORTAL_URL}/app`),
+      alias('/app/:path*', `${PORTAL_URL}/app/:path*`),
+      alias('/crm', `${PORTAL_URL}/crm`),
+      alias('/crm/:path*', `${PORTAL_URL}/crm/:path*`),
+      alias('/dashboard', `${PORTAL_URL}/crm`),
+      alias('/dashboard/:path*', `${PORTAL_URL}/crm/:path*`),
+      alias('/student', `${PORTAL_URL}/app/login?as=student`),
+      alias('/parent', `${PORTAL_URL}/app/login?as=parent`),
+      // Admissions Portal -> Bhargava Portal Admissions
+      alias('/apply', `${ADMISSIONS_URL}/apply`),
+      alias('/track', `${ADMISSIONS_URL}/track`),
+      alias('/visit', `${ADMISSIONS_URL}/visit`),
+      alias('/scholarship', `${ADMISSIONS_URL}/scholarship`),
+      alias('/bsat', `${ADMISSIONS_URL}/scholarship`),
     ];
   },
   async headers() {
     return [
       { source: '/(.*)', headers: securityHeaders },
-      // the Knowledge Hub offline worker serves the app (/app/...), not just /
       { source: '/kb-sw.js', headers: [{ key: 'Service-Worker-Allowed', value: '/app/' }, { key: 'Cache-Control', value: 'no-cache' }] },
     ];
   },
