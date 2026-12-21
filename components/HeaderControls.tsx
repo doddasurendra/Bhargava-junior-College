@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { LANG_COOKIE, LANGS, type Lang } from '@/lib/i18n';
+import { admissionsHref, portalHref } from '@/lib/portalLinks';
 
 export function LangSwitch({ current, label, tone = 'dark' }: { current: Lang; label: string; tone?: 'dark' | 'light' }) {
   const router = useRouter();
@@ -53,7 +54,7 @@ export function ThemeToggle() {
   );
 }
 
-export function MobileMenu({ items, track, enquire, menuLabel }: { items: { href: string; label: string }[]; track: string; enquire: string; menuLabel: string }) {
+export function MobileMenu({ items, menuLabel }: { items: { href: string; label: string }[]; track?: string; enquire?: string; menuLabel: string }) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const ref = useRef<HTMLDivElement>(null);
@@ -91,15 +92,15 @@ export function MobileMenu({ items, track, enquire, menuLabel }: { items: { href
               </li>
             ))}
             <li className="mt-2 grid grid-cols-2 gap-2">
-              <Link href="/login" className="btn-outline col-span-2">
-                Log in
-              </Link>
-              <Link href="/track" className="btn-outline">
-                {track}
-              </Link>
-              <Link href="/contact#enquire" className="btn-primary">
-                {enquire}
-              </Link>
+              <a href={portalHref('/login')} className="btn-outline col-span-2 justify-center">
+                Bhargava Portal ↗
+              </a>
+              <a href={admissionsHref('/visit')} className="btn-outline justify-center">
+                Book Visit ↗
+              </a>
+              <a href={admissionsHref('/apply')} className="btn-primary justify-center">
+                Apply 2027 ↗
+              </a>
             </li>
           </ul>
         </nav>
