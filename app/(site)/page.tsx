@@ -39,6 +39,51 @@ export default async function HomePage() {
 
   return (
     <>
+      {/* 0. First Section: Why Bhargava Junior College — all 10 points (01–10) */}
+      <section aria-labelledby="why-bhargava-top" className="border-b border-line bg-surface py-12 sm:py-16">
+        <div className="container-x">
+          <div className="max-w-3xl">
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-maroon dark:text-gold">
+              Why Bhargava Junior College
+            </p>
+            <h2 id="why-bhargava-top" className="mt-2 font-display text-3xl leading-[1.15] text-heading sm:text-5xl">
+              {t.different.title}
+            </h2>
+            <p className="mt-3 text-[15px] leading-7 text-muted sm:text-base">
+              {t.different.intro}
+            </p>
+          </div>
+          <ol className="mt-8 grid grid-cols-2 gap-3.5 sm:gap-4 md:grid-cols-5">
+            {t.different.items.map((item, i) => {
+              const href = i === 8 ? '/why-bhargava#knowledge-base' : i === 9 ? '/why-bhargava#open-book' : '/why-bhargava';
+              return (
+                <li key={item.title}>
+                  <Link
+                    href={href}
+                    className="group flex h-full flex-col justify-between rounded-2xl border border-line bg-bg p-4 transition hover:-translate-y-0.5 hover:border-gold hover:bg-surface hover:shadow-md sm:p-5"
+                  >
+                    <span className="font-display text-2xl leading-none text-gold sm:text-3xl">
+                      {String(i + 1).padStart(2, '0')}
+                    </span>
+                    <span className="mt-3 text-sm font-semibold leading-snug text-heading group-hover:text-maroon dark:group-hover:text-gold">
+                      {item.title}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ol>
+          <div className="mt-7 flex flex-wrap items-center gap-3">
+            <Link href="/why-bhargava" className="btn-primary px-6 py-3">
+              {t.different.seeAll} →
+            </Link>
+            <a href={admissionsHref('/apply')} className="btn-outline px-6 py-3">
+              Admissions 2027 ↗
+            </a>
+          </div>
+        </div>
+      </section>
+
       {/* 1. Grand Full-Bleed Institutional Hero (Saveetha-style elegance) */}
       <section className="relative overflow-hidden bg-navy-950 text-white">
         <Image
