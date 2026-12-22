@@ -55,7 +55,7 @@ export default async function HomePage() {
           <Crest size={560} className="h-full w-full" />
         </div>
 
-        <div className="container-x relative flex min-h-[76vh] flex-col justify-center py-20 sm:py-28">
+        <div className="container-x relative flex min-h-[540px] flex-col justify-center py-20 pb-28 sm:py-24 sm:pb-32 lg:min-h-[600px]">
           <div className="max-w-3xl">
             <div className="mb-6 flex flex-wrap items-center gap-3 text-xs font-semibold uppercase tracking-[0.18em] text-gold-300">
               <span>{college.society}</span>
@@ -88,6 +88,24 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* Overlapping 4-card Saveetha-style institutional highlights ribbon */}
+      <div className="relative z-10 -mt-12 bg-transparent pb-6">
+        <div className="container-x grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            { label: 'Govt. of Telangana', value: `Code ${college.collegeCode}`, sub: 'Recognised Junior College' },
+            { label: 'Personal Attention', value: `≤ ${college.maxBatchSize}`, sub: 'Students per batch cap' },
+            { label: 'Dedicated Mentorship', value: `1 : ${college.mentorRatio}`, sub: 'Mentor to student ratio' },
+            { label: 'Senior Faculty', value: college.facultyAvgExperience, sub: 'Average teaching experience' },
+          ].map((item) => (
+            <div key={item.label} className="rounded-2xl border border-line border-t-4 border-t-gold bg-surface px-6 py-5 shadow-lg">
+              <p className="text-[11px] font-bold uppercase tracking-[0.15em] text-maroon dark:text-gold">{item.label}</p>
+              <p className="mt-1 font-display text-3xl text-heading">{item.value}</p>
+              <p className="mt-0.5 text-xs text-muted">{item.sub}</p>
+            </div>
+          ))}
+        </div>
+      </div>
 
       {/* 2. Recognitions & Credentials Showcase (Saveetha signature wall) */}
       <Section

@@ -61,7 +61,6 @@ function mainMenu(t: ReturnType<typeof getDict>): MenuEntry[] {
     },
     { href: '/faculty', label: 'Faculty' },
     { href: '/news', label: 'News' },
-    { href: '/alumni', label: 'Alumni' },
     { href: '/contact', label: t.nav.contact },
   ];
 }
@@ -112,7 +111,7 @@ export function Header() {
             </span>
           </Link>
 
-          <nav aria-label="Main" className="hidden items-center xl:flex">
+          <nav aria-label="Main" className="hidden items-center lg:flex">
             {mainMenu(t).map((m) =>
               'children' in m ? (
                 <NavDropdown key={m.label} label={m.label} items={m.children} />

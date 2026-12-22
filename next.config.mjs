@@ -31,6 +31,12 @@ const nextConfig = {
       alias('/dashboard/:path*', `${PORTAL_URL}/crm/:path*`),
       alias('/student', `${PORTAL_URL}/app/login?as=student`),
       alias('/parent', `${PORTAL_URL}/app/login?as=parent`),
+      // Software tools & portal apps live strictly on Bhargava Portal
+      alias('/open-book', `${PORTAL_URL}/login`),
+      alias('/open-book/:path*', `${PORTAL_URL}/login`),
+      alias('/knowledge-base', `${PORTAL_URL}/login`),
+      alias('/knowledge-base/:path*', `${PORTAL_URL}/login`),
+      alias('/voice-assistant', `${PORTAL_URL}/login`),
       // Admissions Portal -> Bhargava Portal Admissions
       alias('/apply', `${ADMISSIONS_URL}/apply`),
       alias('/track', `${ADMISSIONS_URL}/track`),

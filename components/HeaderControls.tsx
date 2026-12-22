@@ -68,7 +68,7 @@ export function MobileMenu({ items, menuLabel }: { items: { href: string; label:
   }, [open]);
 
   return (
-    <div className="xl:hidden" ref={ref}>
+    <div className="lg:hidden" ref={ref}>
       <button
         type="button"
         aria-expanded={open}

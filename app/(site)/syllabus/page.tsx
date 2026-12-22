@@ -89,7 +89,7 @@ export default function SyllabusPage() {
             Always verify the latest exam-year syllabus notification directly on the official authority website above. Enrolled students can also track chapter-wise syllabus completion inside Bhargava Portal.
           </p>
           <div className="mt-4 flex flex-wrap gap-3">
-            <Link href="/open-book" className="btn-primary px-4 py-2 text-sm">Browse Open Book Library</Link>
+            <Link href="/programs" className="btn-primary px-4 py-2 text-sm">View Programmes</Link>
             <a href={admissionsHref('/apply')} className="btn-outline px-4 py-2 text-sm">Apply for 2027-28 ↗</a>
           </div>
         </div>

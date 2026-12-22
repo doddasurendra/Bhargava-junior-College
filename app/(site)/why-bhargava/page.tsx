@@ -1,63 +1,91 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { DifferentSection } from '@/components/brochure';
-import { ModuleButtons } from '@/components/ModuleButtons';
-import { brochureText } from '@/content/brochure';
-import { getLang } from '@/lib/i18n-server';
+import { BPhoto, PhotoNote } from '@/components/brochure';
 import { Check, PageHero, Section } from '@/components/ui';
-import { OPERATING_PRINCIPLE } from '@/content/admissionSystem';
+import { brochureText, media } from '@/content/brochure';
 import { college } from '@/content/college';
-import { MODULE_BUTTONS } from '@/content/platform';
+import { getLang } from '@/lib/i18n-server';
+import { admissionsHref } from '@/lib/portalLinks';
 
 export const metadata: Metadata = {
-  title: 'Why Bhargava: what makes us different',
-  description: `More than a classroom. Expert faculty & mentorship, classes capped at ${college.maxBatchSize}, a structured academic system, safe campus life, Board + IIT-JEE / NEET preparation and modern infrastructure.`,
+  title: 'Why Bhargava',
+  description: `More than a classroom. Expert faculty & mentorship, classes capped at ${college.maxBatchSize}, a structured academic system, safe residential campus life, Board + IIT-JEE / NEET preparation and modern infrastructure.`,
   alternates: { canonical: '/why-bhargava' },
 };
 
-const REASONS: { title: string; body: string; href: string }[] = [
-  { title: 'Fees published, no form needed', body: 'The full fee table and a fee & scholarship calculator are open to everyone. You see what you will pay before you call.', href: '/fees' },
-  { title: `Batches of at most ${college.maxBatchSize}`, body: 'The cap is enforced by the system, so every student is seen and heard in class.', href: '/about' },
-  { title: `A mentor for every ${college.mentorRatio} students`, body: 'A weekly one-to-one, a monthly wellbeing check-in and a private call with parents when something slips.', href: '/about' },
-  { title: 'Track your admission like a parcel', body: 'Every step from enquiry to College ID, with the person responsible and the date.', href: '/track' },
-  { title: 'A hostel parents can see into', body: 'Biometric check-in and check-out with a WhatsApp alert to parents, and the mess menu in Bhargava Portal.', href: '/hostel' },
-  { title: 'Daily Practice Papers (DPPs) that adapt', body: 'Auto-marked practice with worked solutions, weekly goals, streaks and instant feedback from teachers.', href: '/open-book' },
-  { title: 'Weekly parent report', body: 'Regular attendance, test trend and mentor notes delivered directly to parents.', href: '/parents' },
-  { title: 'Results you can verify', body: 'Every achievement card links to verified proof. We never promise ranks or seats.', href: '/results' },
-  { title: 'Knowledge Base (22 Centres)', body: 'Verified answers across admissions, fees, hostel, syllabus, exams and student support in English, తెలుగు and हिंदी.', href: '/knowledge-base' },
-  { title: 'Open Book — AI Digital Library', body: 'Official NCERT & Telugu Akademi books, previous JEE/NEET/EAPCET papers, flashcards and AI-guided practice.', href: '/open-book' },
+const COMMITMENTS = [
+  { title: 'Fees published transparently', body: 'Our full fee structure and scholarship slabs are open for every family to review before admission.', href: '/fees' },
+  { title: `Batches capped at ${college.maxBatchSize}`, body: 'Small, focused classrooms ensure every student is seen, heard and personally guided.', href: '/about' },
+  { title: `1 : ${college.mentorRatio} Personal Mentorship`, body: 'Regular one-to-one check-ins, academic tracking and supportive communication with parents.', href: '/parents' },
+  { title: 'Safe Boys’ & Girls’ Hostels', body: 'Separate residential campuses with CCTV security, wardens, nutritious dining and calm study hours.', href: '/hostel' },
+  { title: 'Verified Results Only', body: 'We share honest academic progress and never promise guaranteed ranks or seats.', href: '/results' },
+  { title: 'Sports, Yoga & Wellbeing', body: 'Balanced student routines with outdoor games, workshops, stress relief and caring support.', href: '/campus-life' },
 ];
 
 export default function WhyBhargavaPage() {
   const t = brochureText(getLang());
+  const D = t.different;
+  // Clean Saveetha-style institutional page: strictly the 8 authentic brochure pillars (no software/KB/Open Book clutter).
+  const pillars = D.items.slice(0, 8);
   return (
     <>
-      <PageHero eyebrow="Why Bhargava" title={t.different.eyebrow} intro={`${college.name}: IIT-JEE and NEET with the TS Intermediate Board, run by ${college.society}. ${t.different.difference}`} />
-      <DifferentSection t={t} />
-      <Section eyebrow="And on top of that" title="What we do that most coaching colleges don’t" className="bg-surface">
+      <PageHero
+        eyebrow="Why Bhargava"
+        title={D.eyebrow}
+        intro={`${college.name}: IIT-JEE and NEET integrated with the TS Intermediate Board, run by ${college.society}. ${D.difference}`}
+      />
+
+      <Section eyebrow={D.eyebrow} title={D.title} intro={D.intro}>
+        <ol className="grid gap-6 md:grid-cols-2">
+          {pillars.map((it, i) => (
+            <li key={it.title} className="card overflow-hidden">
+              {media.different[i] && (
+                <BPhoto p={media.different[i]} rounded="rounded-none" className="aspect-[3/2]" sizes="(min-width: 768px) 50vw, 100vw" />
+              )}
+              <div className="flex gap-4 p-6">
+                <span className="font-display text-3xl leading-none text-gold">{String(i + 1).padStart(2, '0')}</span>
+                <div>
+                  <h2 className="font-display text-xl text-heading">{it.title}</h2>
+                  <p className="mt-1.5 text-[15px] leading-7 text-muted">{it.body}</p>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <PhotoNote t={t} />
+      </Section>
+
+      <Section eyebrow="Beyond Academics" title={D.beyondTitle} className="bg-surface">
+        <div className="grid gap-8 lg:grid-cols-[1fr_1.3fr] lg:items-center">
+          <BPhoto p={media.different[8]} className="aspect-[3/2]" sizes="(min-width: 1024px) 40vw, 100vw" />
+          <ul className="grid gap-4 sm:grid-cols-2">
+            {D.beyond.map((b) => (
+              <li key={b.title} className="card p-5">
+                <h3 className="font-display text-lg text-heading">{b.title}</h3>
+                <p className="mt-1.5 text-sm leading-6 text-muted">{b.body}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </Section>
+
+      <Section eyebrow="Our Commitments" title="What Sets Bhargava Apart">
         <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {REASONS.map((r) => (
+          {COMMITMENTS.map((r) => (
             <li key={r.title}>
-              <Link href={r.href} className="card flex h-full gap-3 p-5 transition hover:border-gold">
-                <Check className="mt-0.5" />
+              <Link href={r.href} className="card flex h-full gap-3 p-5 transition hover:border-gold hover:shadow-md">
+                <Check className="mt-0.5 shrink-0" />
                 <span>
-                  <span className="block font-semibold text-heading">{r.title}</span>
+                  <span className="block font-display text-lg text-heading">{r.title}</span>
                   <span className="mt-1 block text-sm leading-6 text-muted">{r.body}</span>
                 </span>
               </Link>
             </li>
           ))}
         </ul>
-      </Section>
-      <Section eyebrow="Our promise" title="How we run admissions">
-        <blockquote className="max-w-3xl rounded-2xl border-l-4 border-gold bg-bg p-6 font-display text-xl leading-8 text-heading">{OPERATING_PRINCIPLE}</blockquote>
-        <p className="mt-4 text-sm"><Link href="/admission-system" className="underline">See the ten-stage admission system</Link></p>
-      </Section>
-      <Section eyebrow="Explore" title="See it for yourself">
-        <ModuleButtons items={MODULE_BUTTONS.filter((m) => m.href !== '/why-bhargava')} compact />
-        <div className="mt-8 flex flex-wrap gap-3">
-          <Link href="/visit" className="btn-primary">Book a campus visit</Link>
-          <Link href="/contact#enquire" className="btn-outline">Talk to a counsellor</Link>
+        <div className="mt-10 flex flex-wrap gap-3">
+          <a href={admissionsHref('/apply')} className="btn-primary px-7 py-3">Admissions 2027 ↗</a>
+          <a href={admissionsHref('/visit')} className="btn-outline px-7 py-3">Book a Campus Visit ↗</a>
         </div>
       </Section>
     </>
